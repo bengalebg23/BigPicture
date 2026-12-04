@@ -1,7 +1,7 @@
 # Big Picture — HANDOFF
 
 A place to step back from the day-to-day: the year in chapters, three or four priorities with one small step each, and a look back at what's moved.
-Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.3.1**
+Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.3.2**
 
 ## Architecture
 - Single-file PWA at the repo root: `index.html` + `sw.js` + `manifest.json` (no `id`) + `icon-192.png` / `icon-512.png`. No build step.
@@ -31,6 +31,7 @@ Colours: teal, lake, terracotta, forest, plum, gold, rose, slate.
 - Layout: `bigpicture/data` (whole plan), `bigpicture/photos/<chapterId>` ({data: JPEG data URL, max 900px}), `bigpicture/backups/<YYYY-MM-DD>` (once a day on first load).
 - Launch: read the cloud first. Empty cloud → upload this phone's plan if it has one. Otherwise the cloud wins, unless this phone has offline edits (`bp-dirty`) newer than the cloud copy. A cleared phone never overwrites the cloud.
 - Whole-plan last-write-wins on `updated`. Fine for one person; would need per-item merging if Emily used it too.
+- Sign-in errors show a plain message plus the Firebase error code; invalid-credential offers "Create account" (new project, so logins from other apps don't carry over). Accounts anyone creates are harmless: rules allow only Ben's UID.
 - ⋯ menu shows the signed-in User ID with a Copy button (for the rules).
 - Errors show as a toast and in the menu with Retry. Status dot on the ⋯ button (green synced, amber busy/offline, red problem, hollow signed out).
 
@@ -39,6 +40,8 @@ Google Calendar event "Big Picture: 20 minute look", Sundays and Wednesdays 8:30
 
 ## Lessons
 - Python `open(p,'w').write(open(p).read()...)` truncates the file before reading it: v0.2.2 shipped an empty sw.js. Read first, then write.
+
+- Never rebuild a form while the person is typing in it: the ⋯ menu's status re-render wiped the sign-in form (typed email and error vanished). syncStatus now leaves the signed-out form alone.
 
 ## Open threads
 - Google Calendar: read Family + own calendar weekly and refresh chapters/moments; write new moments back to the calendar.

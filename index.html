@@ -235,7 +235,7 @@ nav button.active{color:var(--accent)}
 
 <script>
 /* ============ Version ============ */
-const VERSION = '0.3.1';
+const VERSION = '0.3.2';
 
 /* ============ Firebase (Realtime Database, europe-west1) ============
    Sync stays off until apiKey and appId are filled in.
@@ -310,14 +310,19 @@ function syncFail(err){
   if (msg !== sync.error) toast("Cloud sync problem: " + msg);
   sync.error = msg; syncStatus();
 }
-async function syncStart(){
-  if (!FB_ON || sync.db || sync.starting) return;
+// One load at a time; callers (e.g. Sign in pressed while loading) wait for the same attempt.
+function syncStart(){
+  if (!FB_ON || sync.db) return Promise.resolve();
+  if (!sync.startP) sync.startP = syncLoad().finally(()=>{ sync.startP = null; });
+  return sync.startP;
+}
+async function syncLoad(){
   sync.starting = true; syncStatus();
   try{
     const [appM, authM, dbM] = await Promise.all([import(FB_SDK+"firebase-app.js"), import(FB_SDK+"firebase-auth.js"), import(FB_SDK+"firebase-database.js")]);
     const app = appM.initializeApp(FB_CONFIG);
     sync.A = authM; sync.D = dbM; sync.auth = authM.getAuth(app); sync.db = dbM.getDatabase(app);
-  }catch(err){ sync.starting = false; syncStatus(); return; } // offline at launch: retried on 'online'
+  }catch(err){ sync.starting = false; sync.loadErr = String((err && err.message) || err); syncStatus(); return; } // offline at launch: retried on 'online'
   sync.starting = false;
   sync.D.onValue(sync.D.ref(sync.db, ".info/connected"), s => { sync.online = !!s.val(); syncStatus(); if (sync.online) syncPush(); });
   sync.A.onAuthStateChanged(sync.auth, user => {
@@ -385,7 +390,8 @@ function syncStatus(){
   const dot = document.getElementById("sync-dot"), mode = syncMode();
   if (dot){ dot.hidden = mode === "none"; dot.className = "sync-dot " + (mode === "out" ? "off" : syncLabel().cls); }
   const box = document.getElementById("sync-box");
-  if (box) box.innerHTML = syncBoxInner();
+  // Don't rebuild the sign-in form while it's showing: that wiped what was typed and any error message.
+  if (box && !(mode === "out" && box.dataset.mode === "out")){ box.innerHTML = syncBoxInner(); box.dataset.mode = mode; }
 }
 function syncBoxInner(){
   const mode = syncMode();
@@ -395,7 +401,8 @@ function syncBoxInner(){
     <div class="f"><input type="email" id="sync-email" placeholder="Email" autocomplete="username" inputmode="email">
     <input type="password" id="sync-pw" placeholder="Password" autocomplete="current-password"></div>
     <p class="err-txt" id="sync-err" hidden></p>
-    <button class="btn" onclick="syncSignIn()">Sign in</button>`;
+    <div class="btn-row"><button class="btn" onclick="syncSignIn()">Sign in</button>
+    <button class="btn line" id="sync-create" hidden onclick="syncAuth(true)">Create account</button></div>`;
   const s = syncLabel();
   return `<span class="legend">Cloud sync</span>
     <p class="sync-line"><span class="sync-dot ${s.cls}"></span>${esc(s.txt)}</p>
@@ -405,20 +412,42 @@ function syncBoxInner(){
     <div class="btn-row">${sync.error?`<button class="btn line" onclick="sync.error='';syncPush();syncStatus()">Retry</button>`:""}
     <button class="btn line" onclick="syncSignOut()">Sign out</button></div>`;
 }
-async function syncSignIn(){
-  const email = (document.getElementById("sync-email")||{}).value || "", pw = (document.getElementById("sync-pw")||{}).value || "";
-  const err = document.getElementById("sync-err");
-  const show = m => { if (err){ err.textContent = m; err.hidden = !m; } };
-  if (!email.trim() || !pw) return show("Enter the email and password.");
-  if (!sync.auth){ await syncStart(); if (!sync.auth) return show("Can't reach Firebase. Check you're online."); }
+// Firebase error codes → plain English. The raw code is always shown too, for debugging.
+const AUTH_MSG = {
+  "auth/invalid-credential": "No Big Picture account matches that email and password. This is a new Firebase project, so a login from your other apps won't work here: create one below.",
+  "auth/user-not-found": "No Big Picture account with that email yet. Create one below.",
+  "auth/wrong-password": "Wrong password for that account.",
+  "auth/invalid-email": "That doesn't look like an email address.",
+  "auth/operation-not-allowed": "Email/password sign-in is switched off. In Firebase: Authentication → Sign-in method → Email/Password → Enable.",
+  "auth/configuration-not-found": "Authentication isn't set up for this project yet. In Firebase: Authentication → Get started, then enable Email/Password.",
+  "auth/too-many-requests": "Too many attempts. Wait a few minutes and try again.",
+  "auth/network-request-failed": "Can't reach Firebase. Check you're online.",
+  "auth/email-already-in-use": "There's already an account with that email: use Sign in instead.",
+  "auth/weak-password": "Password needs at least 6 characters.",
+  "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "The app's Firebase API key isn't accepted. Check it matches Project settings → Your apps.",
+  "auth/unauthorized-domain": "This site isn't an authorised domain. In Firebase: Authentication → Settings → Authorised domains → add bengalebg23.github.io."
+};
+async function syncAuth(create){
+  const email = ((document.getElementById("sync-email")||{}).value || "").trim(), pw = (document.getElementById("sync-pw")||{}).value || "";
+  const err = document.getElementById("sync-err"), mk = document.getElementById("sync-create");
+  const show = (m, code, offerCreate) => {
+    if (err){ err.innerHTML = m ? esc(m) + (code ? `<br><span class="sub">Code: ${esc(code)}</span>` : "") : ""; err.hidden = !m; }
+    if (mk) mk.hidden = !offerCreate;
+  };
+  if (!email || !pw) return show("Enter the email and password.");
+  if (!sync.auth){ await syncStart(); if (!sync.auth) return show("Couldn't load Firebase. Check you're online.", sync.loadErr); }
   show("");
-  try{ await sync.A.signInWithEmailAndPassword(sync.auth, email.trim(), pw); toast("Signed in. Syncing…"); }
-  catch(e){
-    const c = (e && e.code) || "";
-    show(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c) ? "That email or password isn't right."
-      : /network/.test(c) ? "Can't reach Firebase. Check you're online." : "Sign-in failed: " + (c || e));
+  try{
+    if (create) await sync.A.createUserWithEmailAndPassword(sync.auth, email, pw);
+    else await sync.A.signInWithEmailAndPassword(sync.auth, email, pw);
+    toast(create ? "Account created. Syncing…" : "Signed in. Syncing…");
+  }catch(e){
+    const c = String((e && e.code) || (e && e.message) || e);
+    console.warn("Big Picture auth", e);
+    show(AUTH_MSG[c] || "Sign-in failed.", c, !create && /invalid-credential|user-not-found/.test(c));
   }
 }
+const syncSignIn = () => syncAuth(false);
 async function syncSignOut(){ try{ await sync.A.signOut(sync.auth); toast("Signed out. Your plan stays on this phone."); }catch(e){ syncFail(e); } }
 
 /* ============ Dates ============ */
@@ -623,7 +652,7 @@ const pickedColour = () => { const s = sheet.querySelector(".sw.on"); return s ?
 
 function openMenu(){
   openSheet(`<h2 style="margin-bottom:12px">Big Picture</h2>
-    <div class="menu-sec" id="sync-box">${syncBoxInner()}</div>
+    <div class="menu-sec" id="sync-box" data-mode="${syncMode()}">${syncBoxInner()}</div>
     <div class="menu-sec"><span class="legend">Your plan</span>
       <div class="btn-row"><button class="btn line" onclick="document.getElementById('importIn').click()">Import a plan</button>
       <button class="btn line" onclick="exportPlan()">Export backup</button></div></div>
