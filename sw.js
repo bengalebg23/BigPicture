@@ -1,5 +1,5 @@
 // Big Picture service worker
-const CACHE = 'bigpicture-v0.3.2';
+const CACHE = 'bigpicture-v0.4.0';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   // Firebase data and sign-in: always live, never cached
-  if (/(firebaseio\.com|firebasedatabase\.app|googleapis\.com)$/.test(new URL(req.url).hostname)) return;
+  if (/(firebaseio\.com|firebasedatabase\.app|googleapis\.com|accounts\.google\.com)$/.test(new URL(req.url).hostname)) return;
   if (req.mode === 'navigate'){
     e.respondWith(fetch(req).then(res => {
       const copy = res.clone();

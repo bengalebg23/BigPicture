@@ -89,6 +89,10 @@ h2{font-family:Fraunces,serif;font-weight:600;font-size:21px;margin:0}
 .md b{display:block;font-family:Fraunces,serif;font-size:19px}
 .md span{font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:600}
 .mt{font-weight:600}
+.pick{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px;cursor:pointer;font-weight:600}
+.pick .sub{margin-left:auto;font-weight:400}
+.f select,.menu-sec select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.menu-sec .check{margin:6px 0}
 .f input[type=date],.f input[type=time]{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px}
 
 /* ---- Peek on year screen ---- */
@@ -188,6 +192,10 @@ nav button.active{color:var(--accent)}
       <div class="sec-h"><h2>Next two weeks</h2></div>
       <div class="peek" id="nextList"></div>
     </div>
+    <div class="pad" id="calBox" hidden>
+      <div class="sec-h"><h2>From your calendar</h2><button class="link" id="calCheck" onclick="gcalCheck()">Check</button></div>
+      <div class="peek" id="calList"></div>
+    </div>
     <div class="pad sec-h"><h2>Chapters</h2><button class="link" onclick="editChapter()">+ Chapter</button></div>
     <div class="strip" id="strip"></div>
     <div class="pad">
@@ -235,7 +243,7 @@ nav button.active{color:var(--accent)}
 
 <script>
 /* ============ Version ============ */
-const VERSION = '0.3.2';
+const VERSION = '0.4.0';
 
 /* ============ Firebase (Realtime Database, europe-west1) ============
    Sync stays off until apiKey and appId are filled in.
@@ -269,7 +277,7 @@ const grad = c => { const p = COLOURS[c]||COLOURS.teal; return `linear-gradient(
 /* ============ State ============
    No personal data in this file: the repo is public. Start empty; import a plan from the ⋯ menu. */
 const uid = () => Math.random().toString(36).slice(2,10);
-const EMPTY = () => ({chapters:[], priorities:[], done:[], updated:0});
+const EMPTY = () => ({chapters:[], priorities:[], done:[], settings:{gcalRead:[], gcalWrite:""}, ignored:[], updated:0});
 function normalise(r){
   r = r && typeof r === "object" ? r : {};
   const arr = v => Array.isArray(v) ? v.filter(x=>x!=null) : (v && typeof v==="object" ? Object.values(v) : []);
@@ -277,10 +285,12 @@ function normalise(r){
     chapters: arr(r.chapters).filter(c=>c && c.title && c.month).map(c=>({id:c.id||uid(), title:String(c.title), month:String(c.month),
       day: c.day? Number(c.day) : null, note: c.note||"", colour: COLOURS[c.colour]? c.colour : "teal", maybe: !!c.maybe,
       moments: arr(c.moments).filter(m=>m && m.title && /^\d{4}-\d{2}-\d{2}$/.test(m.date)).map(m=>({id:m.id||uid(), title:String(m.title),
-        date:m.date, time: /^\d{2}:\d{2}$/.test(m.time||"") ? m.time : "", note: m.note||"", gcal: m.gcal||""}))})),
+        date:m.date, time: /^\d{2}:\d{2}$/.test(m.time||"") ? m.time : "", note: m.note||"", gcal: m.gcal||"", gcalCal: m.gcalCal||""}))})),
     priorities: arr(r.priorities).filter(p=>p && p.title).map(p=>({id:p.id||uid(), title:String(p.title), why:p.why||"",
       colour: COLOURS[p.colour]? p.colour : "teal", queue: arr(p.queue).map(String)})),
     done: arr(r.done).filter(d=>d && d.text),
+    settings: {gcalRead: arr(r.settings && r.settings.gcalRead).map(String), gcalWrite: String((r.settings && r.settings.gcalWrite) || "")},
+    ignored: arr(r.ignored).map(String).slice(-500),
     updated: Number(r.updated)||0
   };
 }
@@ -495,7 +505,7 @@ const byDate = (a,b) => {
 /* ============ Render ============ */
 function render(){
   document.getElementById("today").innerHTML = esc(new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})) + `<span class="ver-tag">v${VERSION}</span>`;
-  renderWelcome(); renderRibbon(); renderNext(); renderStrip(); renderPeek(); renderFocus(); renderBack();
+  renderWelcome(); renderRibbon(); renderNext(); renderCal(); renderStrip(); renderPeek(); renderFocus(); renderBack();
 }
 function renderWelcome(){
   document.getElementById("welcome").innerHTML = hasContent(state) ? "" :
@@ -653,6 +663,7 @@ const pickedColour = () => { const s = sheet.querySelector(".sw.on"); return s ?
 function openMenu(){
   openSheet(`<h2 style="margin-bottom:12px">Big Picture</h2>
     <div class="menu-sec" id="sync-box" data-mode="${syncMode()}">${syncBoxInner()}</div>
+    <div class="menu-sec" id="gcal-box">${gcalBoxInner()}</div>
     <div class="menu-sec"><span class="legend">Your plan</span>
       <div class="btn-row"><button class="btn line" onclick="document.getElementById('importIn').click()">Import a plan</button>
       <button class="btn line" onclick="exportPlan()">Export backup</button></div></div>
@@ -687,6 +698,8 @@ function editMoment(cid, mid){
       <div class="f"><label>Time (optional)</label><input type="time" id="mH" value="${m.time||""}"></div>
     </div>
     <div class="f"><label>Note</label><input type="text" id="mN" value="${esc(m.note)}"></div>
+    ${!gcalOn() ? "" : m.gcal ? `<p class="sub" style="margin:0">Linked to Google Calendar: changes to the title, date or time update it too.</p>`
+      : `<label class="check f"><input type="checkbox" id="mG" ${mid?"":"checked"}>Add to Google Calendar${gcalWriteName()?" ("+esc(gcalWriteName())+")":""}</label>`}
     <div class="acts">${mid?`<button class="btn danger" onclick="delMoment('${cid}','${mid}')">Delete</button>`:"<span></span>"}
       <div><button class="btn ghost" onclick="openChapter('${cid}')">Back</button><button class="btn" onclick="saveMoment('${cid}','${mid||""}')">Save</button></div></div>`);
   if (!mid) setTimeout(()=>document.getElementById("mT").focus(), 50);
@@ -696,8 +709,12 @@ function saveMoment(cid, mid){
   const v = {title:t.value.trim(), date:d, time:document.getElementById("mH").value||"", note:document.getElementById("mN").value.trim()};
   if (!v.title){ t.focus(); return; }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)){ document.getElementById("mD").focus(); return; }
-  if (mid) Object.assign(c.moments.find(x=>x.id===mid), v); else c.moments.push({id:uid(), gcal:"", ...v});
+  const g = document.getElementById("mG"), wantAdd = !!(g && g.checked);
+  let mo, changed = false;
+  if (mid){ mo = c.moments.find(x=>x.id===mid); changed = mo.title!==v.title || mo.date!==v.date || mo.time!==v.time; Object.assign(mo, v); }
+  else { mo = {id:uid(), gcal:"", gcalCal:"", ...v}; c.moments.push(mo); }
   save(); openChapter(cid);
+  if (gcalOn()){ if (mo.gcal){ if (changed) gcalPatch(mo); } else if (wantAdd) gcalInsert(mo, c); }
 }
 function delMoment(cid, mid){
   const c = state.chapters.find(x=>x.id===cid);
@@ -807,11 +824,221 @@ function exportPlan(){
   setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
 }
 
+/* ============ Google Calendar ============
+   The app reads and writes Ben's calendars itself with his Google sign-in (no server):
+   one-off events from the chosen calendars land in "From your calendar" to file into chapters,
+   and new moments can be added to the calendar. Recurring events are left out as routine.
+   Needs an OAuth Web client ID (Google Cloud project bigpicture-90857, origin https://bengalebg23.github.io). */
+const GOOGLE_CLIENT_ID = "";
+const GCAL_SCOPES = "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events";
+const GCAL_API = "https://www.googleapis.com/calendar/v3";
+const LS_GCAL_ON = "bp-gcal-on", LS_GCAL_CACHE = "bp-gcal-cache", SS_GCAL_TOK = "bp-gcal-token";
+const gcal = {token:null, exp:0, cals:[], events:[], fetchedAt:0, busy:false, error:""};
+try{ const c = JSON.parse(lsGet(LS_GCAL_CACHE)); if (c){ gcal.cals = c.cals||[]; gcal.events = c.events||[]; gcal.fetchedAt = c.at||0; } }catch(e){}
+try{ const t = JSON.parse(sessionStorage.getItem(SS_GCAL_TOK)); if (t && t.exp > Date.now()+60000){ gcal.token = t.token; gcal.exp = t.exp; } }catch(e){}
+const gcalOn = () => !!GOOGLE_CLIENT_ID && lsGet(LS_GCAL_ON) === "1";
+const gcalWriteName = () => { const c = gcal.cals.find(x=>x.id===state.settings.gcalWrite); return c ? c.name : ""; };
+
+function loadGis(){
+  if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+  return new Promise((res, rej)=>{
+    const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true;
+    s.onload = ()=>res(); s.onerror = ()=>rej(new Error("Couldn't load Google sign-in. Check you're online."));
+    document.head.appendChild(s);
+  });
+}
+// Google shows a popup, so this must start from a tap.
+function gcalToken(){
+  if (gcal.token && gcal.exp > Date.now()+60000) return Promise.resolve(gcal.token);
+  return loadGis().then(()=> new Promise((res, rej)=>{
+    const client = google.accounts.oauth2.initTokenClient({client_id:GOOGLE_CLIENT_ID, scope:GCAL_SCOPES,
+      callback: r => {
+        if (r.error){ rej(new Error(r.error_description || r.error)); return; }
+        gcal.token = r.access_token; gcal.exp = Date.now() + (Number(r.expires_in)||3600)*1000;
+        try{ sessionStorage.setItem(SS_GCAL_TOK, JSON.stringify({token:gcal.token, exp:gcal.exp})); }catch(e){}
+        lsSet(LS_GCAL_ON, "1"); res(gcal.token);
+      },
+      error_callback: e => rej(new Error(e && e.type === "popup_closed" ? "Google sign-in was closed." : (e && (e.message || e.type)) || "Google sign-in failed."))});
+    client.requestAccessToken({prompt: lsGet(LS_GCAL_ON) === "1" ? "" : "consent"});
+  }));
+}
+async function gapi(path, opts){
+  const tok = await gcalToken();
+  const r = await fetch(GCAL_API + path, {...(opts||{}), headers:{Authorization:"Bearer " + tok, "Content-Type":"application/json"}});
+  if (r.status === 401){ gcal.token = null; try{ sessionStorage.removeItem(SS_GCAL_TOK); }catch(e){} throw new Error("Google sign-in expired. Tap Check again."); }
+  if (!r.ok){ let m = "HTTP " + r.status; try{ const j = await r.json(); m = (j.error && j.error.message) || m; }catch(e){} throw new Error(m); }
+  return r.status === 204 ? null : r.json();
+}
+function toEv(e, cal){
+  if (!e || e.status === "cancelled" || !e.summary || !e.start) return null;
+  let date, time = "", endDate = "";
+  if (e.start.date){
+    date = e.start.date;
+    const end = parseD(e.end.date); end.setDate(end.getDate()-1);
+    if (isoD(end) !== date) endDate = isoD(end);
+  } else {
+    const d = new Date(e.start.dateTime);
+    date = isoD(d); time = String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0");
+  }
+  return {id:e.id, cal:cal.id, calName:cal.name, colour:cal.colour||"", title:e.summary.replace(/\s+/g," ").trim(), date, time, endDate, recurring:!!e.recurringEventId};
+}
+async function gcalCheck(){
+  if (!GOOGLE_CLIENT_ID || gcal.busy) return;
+  gcal.busy = true; gcal.error = ""; renderCal(); gcalBoxRefresh();
+  try{
+    const cl = await gapi("/users/me/calendarList?maxResults=250");
+    gcal.cals = (cl.items||[]).map(c=>({id:c.id, name:c.summaryOverride || c.summary, primary:!!c.primary, write:/owner|writer/.test(c.accessRole), colour:c.backgroundColor}));
+    if (!state.settings.gcalRead.length){   // first connect: read your own calendar and the shared family one; add to the family one
+      const fam = gcal.cals.find(c=>/family/i.test(c.name) && c.write);
+      state.settings.gcalRead = gcal.cals.filter(c=>c.primary || c === fam).map(c=>c.id);
+      state.settings.gcalWrite = (fam || gcal.cals.find(c=>c.primary) || {}).id || "";
+      save();
+    }
+    const t0 = today0(), t1 = new Date(t0); t1.setDate(t1.getDate()+120);
+    const q = `singleEvents=true&orderBy=startTime&maxResults=250&timeMin=${encodeURIComponent(t0.toISOString())}&timeMax=${encodeURIComponent(t1.toISOString())}`;
+    const out = [];
+    for (const id of state.settings.gcalRead){
+      const cal = gcal.cals.find(c=>c.id===id); if (!cal) continue;
+      const res = await gapi(`/calendars/${encodeURIComponent(id)}/events?${q}`);
+      (res.items||[]).forEach(e=>{ const ev = toEv(e, cal); if (ev) out.push(ev); });
+    }
+    gcal.events = out; gcal.fetchedAt = Date.now();
+    lsSet(LS_GCAL_CACHE, JSON.stringify({cals:gcal.cals, events:gcal.events, at:gcal.fetchedAt}));
+    gcalApplyLinked();
+  }catch(e){ gcal.error = String((e && e.message) || e); toast("Google Calendar: " + gcal.error); }
+  gcal.busy = false; setTimeout(render, 0); gcalBoxRefresh();
+}
+// Moments filed from the calendar follow the calendar if it's changed there.
+function gcalApplyLinked(){
+  const byId = {}; gcal.events.forEach(e=>{ byId[e.id] = e; });
+  let changed = false;
+  state.chapters.forEach(c=>c.moments.forEach(m=>{
+    const e = m.gcal && byId[m.gcal]; if (!e) return;
+    if (m.title!==e.title || m.date!==e.date || m.time!==e.time){ Object.assign(m, {title:e.title, date:e.date, time:e.time}); changed = true; }
+  }));
+  if (changed) save();
+}
+function gcalInbox(){
+  const linked = new Set(), ig = new Set(state.ignored), seen = new Set();
+  state.chapters.forEach(c=>c.moments.forEach(m=>{ if (m.gcal) linked.add(m.gcal); }));
+  return gcal.events.filter(e=>{
+    if (e.recurring || /^Big Picture/i.test(e.title) || linked.has(e.id) || ig.has(e.id)) return false;
+    const k = e.title.toLowerCase() + "|" + e.date; if (seen.has(k)) return false; seen.add(k); return true;
+  }).sort((a,b)=> a.date.localeCompare(b.date) || (a.time||"").localeCompare(b.time||""));
+}
+let calShowAll = false;
+function ago(ts){ const m = Math.round((Date.now()-ts)/60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m/60) + "h ago" : Math.round(m/1440) + "d ago"; }
+function renderCal(){
+  const box = document.getElementById("calBox"); if (!box) return;
+  box.hidden = !gcalOn(); if (box.hidden) return;
+  document.getElementById("calCheck").textContent = gcal.busy ? "Checking…" : "Check";
+  const items = gcalInbox(), shown = calShowAll ? items : items.slice(0, 5);
+  document.getElementById("calList").innerHTML = !gcal.fetchedAt ? `<div class="empty">Tap Check to look through your calendar.</div>`
+    : !items.length ? `<div class="empty">Nothing new to file. Checked ${ago(gcal.fetchedAt)}.</div>`
+    : shown.map(e=>`<div class="peek-row" onclick="fileEvent('${e.id}')">
+        <span class="dot" style="background:${e.colour || "var(--muted)"}"></span>
+        <div style="flex:1"><div class="pt">${esc(momentDay(e))}${e.time?" · "+timeLabel(e.time):""} · ${esc(e.calName)}</div><div class="ps">${esc(e.title)}</div></div>
+        <span class="when-chip">File</span></div>`).join("")
+      + (items.length > shown.length ? `<div class="peek-row" onclick="calShowAll=true;renderCal()"><span class="sub">Show all ${items.length}</span></div>` : "")
+      + `<div class="sub" style="padding:8px 0">Checked ${ago(gcal.fetchedAt)}. Repeating events are left out.</div>`;
+}
+function fileEvent(eid){
+  const e = gcal.events.find(x=>x.id===eid); if (!e) return;
+  const d = parseD(e.date), live = state.chapters.filter(c=>!isPast(c));
+  const fits = live.filter(c=>chStart(c) <= d && d <= chEnd(c)), others = live.filter(c=>!fits.includes(c)).sort(byDate);
+  const btn = c => `<button class="pick" onclick="fileInto('${eid}','${c.id}')"><span class="dot" style="background:${COLOURS[c.colour][1]}"></span>${esc(c.title)}<span class="sub">${esc(whenLabel(c))}</span></button>`;
+  openSheet(`<h2 style="margin-bottom:4px">${esc(e.title)}</h2>
+    <div class="sub" style="margin-bottom:14px">${esc(momentDay(e))}${e.time?" · "+timeLabel(e.time):""}${e.endDate?" to "+esc(momentDay({date:e.endDate})):""} · ${esc(e.calName)}</div>
+    ${fits.length ? `<span class="legend">Fits in</span>${fits.map(btn).join("")}` : ""}
+    ${others.length ? `<span class="legend" style="margin-top:8px">Other chapters</span>${others.map(btn).join("")}` : ""}
+    <div class="btn-row" style="margin-top:8px"><button class="btn line" onclick="fileAsNew('${eid}')">Make it a new chapter</button>
+      <button class="btn ghost" onclick="ignoreEvent('${eid}')">Not big picture</button></div>`);
+}
+function momentFromEv(e){
+  return {id:uid(), title:e.title, date:e.date, time:e.time, note: e.endDate ? "Until " + parseD(e.endDate).toLocaleDateString("en-GB",{day:"numeric",month:"short"}) : "", gcal:e.id, gcalCal:e.cal};
+}
+function fileInto(eid, cid){
+  const e = gcal.events.find(x=>x.id===eid), c = state.chapters.find(x=>x.id===cid); if (!e || !c) return;
+  c.moments.push(momentFromEv(e)); save(); closeSheet(); toast(`Added to ${c.title}.`);
+}
+function fileAsNew(eid){
+  const e = gcal.events.find(x=>x.id===eid); if (!e) return;
+  const c = {id:uid(), title:e.title, month:monthKey(parseD(e.date)), day:null, note:"", colour:"teal", maybe:false, moments:[momentFromEv(e)]};
+  state.chapters.push(c); save(); openChapter(c.id);
+}
+function ignoreEvent(eid){ state.ignored.push(eid); save(); closeSheet(); }
+
+function evBody(mo, c){
+  const b = {summary: mo.title};
+  if (c) b.description = "From Big Picture · " + c.title + (mo.note ? "\n" + mo.note : "");
+  if (mo.time){
+    const [h, mi] = mo.time.split(":").map(Number), end = parseD(mo.date); end.setHours(h+1, mi);
+    const hm = d => String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0");
+    b.start = {dateTime:`${mo.date}T${mo.time}:00`, timeZone:"Europe/London"};
+    b.end = {dateTime:`${isoD(end)}T${hm(end)}:00`, timeZone:"Europe/London"};
+  } else {
+    const n = parseD(mo.date); n.setDate(n.getDate()+1);
+    b.start = {date:mo.date}; b.end = {date:isoD(n)};
+  }
+  return b;
+}
+async function gcalInsert(mo, c){
+  const cal = state.settings.gcalWrite;
+  if (!cal){ toast("Pick a calendar to add to in the ⋯ menu."); return; }
+  try{
+    const ev = await gapi(`/calendars/${encodeURIComponent(cal)}/events`, {method:"POST", body:JSON.stringify(evBody(mo, c))});
+    mo.gcal = ev.id; mo.gcalCal = cal; save(); toast("Added to Google Calendar.");
+  }catch(e){ toast("Couldn't add to Google Calendar: " + ((e && e.message) || e)); }
+}
+async function gcalPatch(mo){
+  if (!mo.gcalCal) return;
+  try{
+    await gapi(`/calendars/${encodeURIComponent(mo.gcalCal)}/events/${encodeURIComponent(mo.gcal)}`, {method:"PATCH", body:JSON.stringify(evBody(mo))});
+    toast("Google Calendar updated.");
+  }catch(e){ toast("Couldn't update Google Calendar: " + ((e && e.message) || e)); }
+}
+
+function gcalBoxRefresh(){ const b = document.getElementById("gcal-box"); if (b) b.innerHTML = gcalBoxInner(); }
+function gcalBoxInner(){
+  const head = `<span class="legend">Google Calendar</span>`, err = gcal.error ? `<p class="err-txt">${esc(gcal.error)}</p>` : "";
+  if (!GOOGLE_CLIENT_ID) return head + `<p class="sub" style="margin:0">Not set up yet.</p>`;
+  if (!gcalOn()) return head + `<p class="sub" style="margin:0 0 8px">Pull dated things from your calendars into chapters, and add new moments to your calendar.</p>${err}
+    <button class="btn" onclick="gcalConnect()">Connect Google Calendar</button>`;
+  const cals = gcal.cals;
+  return head + (cals.length ? `<p class="sub" style="margin:0 0 4px">Read from</p>
+      ${cals.map((c,i)=>`<label class="check"><input type="checkbox" ${state.settings.gcalRead.includes(c.id)?"checked":""} onchange="gcalToggleRead(${i},this.checked)">${esc(c.name)}</label>`).join("")}
+      <p class="sub" style="margin:10px 0 4px">Add new moments to</p>
+      <select onchange="state.settings.gcalWrite=this.value;save()">${cals.filter(c=>c.write).map(c=>`<option value="${esc(c.id)}" ${c.id===state.settings.gcalWrite?"selected":""}>${esc(c.name)}</option>`).join("")}</select>`
+    : `<p class="sub" style="margin:0">Tap Check now to load your calendars.</p>`) + err +
+    `<div class="btn-row" style="margin-top:10px"><button class="btn line" onclick="gcalCheck()">${gcal.busy?"Checking…":"Check now"}</button>
+      <button class="btn ghost" onclick="gcalDisconnect()">Disconnect</button></div>`;
+}
+function gcalConnect(){
+  gcal.error = "";
+  gcalToken().then(()=>{ setTimeout(render, 0); return gcalCheck(); })
+    .catch(e=>{ gcal.error = String((e && e.message) || e); gcalBoxRefresh(); });
+}
+function gcalToggleRead(i, on){
+  const id = gcal.cals[i] && gcal.cals[i].id; if (!id) return;
+  const set = new Set(state.settings.gcalRead); on ? set.add(id) : set.delete(id);
+  state.settings.gcalRead = [...set]; save();
+}
+function gcalDisconnect(){
+  try{ if (gcal.token && window.google && google.accounts) google.accounts.oauth2.revoke(gcal.token, ()=>{}); }catch(e){}
+  lsDel(LS_GCAL_ON); lsDel(LS_GCAL_CACHE); try{ sessionStorage.removeItem(SS_GCAL_TOK); }catch(e){}
+  Object.assign(gcal, {token:null, exp:0, cals:[], events:[], fetchedAt:0, error:""});
+  gcalBoxRefresh(); setTimeout(render, 0); toast("Google Calendar disconnected.");
+}
+
 /* ============ Boot (after everything above is defined) ============ */
 render();
 { const t = lsGet(LS_TAB); if (t && document.getElementById("s-"+t)) go(t); }
 syncStatus();
 syncStart();
+if (gcalOn()){
+  loadGis().catch(()=>{});                        // ready for the next tap
+  if (gcal.token && Date.now() - gcal.fetchedAt > 30*60000) gcalCheck();   // still signed in this session: refresh quietly
+}
 if ("serviceWorker" in navigator && /github\.io$/.test(location.hostname)){
   navigator.serviceWorker.register("sw.js").catch(()=>{});
 }

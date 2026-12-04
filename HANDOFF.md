@@ -1,7 +1,7 @@
 # Big Picture — HANDOFF
 
 A place to step back from the day-to-day: the year in chapters, three or four priorities with one small step each, and a look back at what's moved.
-Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.3.2**
+Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.4.0**
 
 ## Architecture
 - Single-file PWA at the repo root: `index.html` + `sw.js` + `manifest.json` (no `id`) + `icon-192.png` / `icon-512.png`. No build step.
@@ -35,6 +35,15 @@ Colours: teal, lake, terracotta, forest, plum, gold, rose, slate.
 - ⋯ menu shows the signed-in User ID with a Copy button (for the rules).
 - Errors show as a toast and in the menu with Retry. Status dot on the ⋯ button (green synced, amber busy/offline, red problem, hollow signed out).
 
+## Google Calendar (v0.4.0)
+- The app talks to Google Calendar itself: Google Identity Services token client (`accounts.google.com/gsi/client`, loaded on demand), scopes `calendar.calendarlist.readonly` + `calendar.events`. No server, no refresh tokens: an access token lasts an hour and is kept in sessionStorage; a new one needs a tap (popup).
+- `GOOGLE_CLIENT_ID` in `index.html`: OAuth Web client in Google Cloud project `bigpicture-90857`, authorised JS origin `https://bengalebg23.github.io`. Consent screen in Testing with Ben's Google account as a test user.
+- ⋯ menu → Connect. First connect reads the primary calendar + the writable "Family" calendar and adds new moments to Family. Both choices editable in the menu, stored in `state.settings` (synced).
+- **From your calendar** (Year screen): one-off events in the next 120 days that aren't linked to a moment or ignored. Repeating events and the "Big Picture:" reminder are left out. Tap to file into a chapter (date-fitting chapters first), make a new chapter, or mark "Not big picture" (`state.ignored`).
+- Filed moments keep `gcal` (event id) + `gcalCal` (calendar id). On each check, linked moments follow calendar changes to title/date/time. Editing a linked moment's title/date/time in the app PATCHes the event.
+- New moments: "Add to Google Calendar" ticked by default → POST to the chosen calendar (all-day, or 1 hour if a time is set, Europe/London).
+- Cached events/calendars in `bp-gcal-cache` so the list shows without signing in again; quiet re-check on open if this session's token is still valid.
+
 ## Reminders
 Google Calendar event "Big Picture: 20 minute look", Sundays and Wednesdays 8:30pm, pop-up at start.
 
@@ -44,6 +53,7 @@ Google Calendar event "Big Picture: 20 minute look", Sundays and Wednesdays 8:30
 - Never rebuild a form while the person is typing in it: the ⋯ menu's status re-render wiped the sign-in form (typed email and error vanished). syncStatus now leaves the signed-out form alone.
 
 ## Open threads
-- Google Calendar: read Family + own calendar weekly and refresh chapters/moments; write new moments back to the calendar.
+- Google Calendar: fill in `GOOGLE_CLIENT_ID` once Ben has created the OAuth client.
+- Deleting a moment doesn't delete its calendar event (deliberate for now).
 - Confirm the rules from `database.rules.json` are published in the console.
 - Add the live link to the calendar reminder and a tile on Home Dashboard.
