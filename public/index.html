@@ -190,13 +190,14 @@ nav button.active{color:var(--accent)}
 <input type="file" id="photoIn" accept="image/*" hidden>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-/* ============ CONFIG: paste your Firebase web config ============ */
+/* ============ CONFIG: Firebase Realtime Database ============ */
 const FIREBASE_CONFIG = {
   apiKey: "",
-  authDomain: "",
-  projectId: "",
+  authDomain: "bigpicture-90857.firebaseapp.com",
+  databaseURL: "https://bigpicture-90857-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "bigpicture-90857",
   storageBucket: "",
   messagingSenderId: "",
   appId: ""
@@ -258,28 +259,32 @@ function save(){
 function setSync(on,label){ const s=document.getElementById("sync"); s.className="sync"+(on?" on":""); s.querySelector("span").textContent=label; }
 
 function initFirebase(){
-  if (!FIREBASE_CONFIG.projectId || typeof firebase==="undefined") return;
+  if (!FIREBASE_CONFIG.databaseURL || typeof firebase==="undefined") return;
   try{
     firebase.initializeApp(FIREBASE_CONFIG);
-    const db = firebase.firestore();
-    db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
-    docRef = db.collection(COLL).doc("main");
-    photoColl = db.collection(PHOTO_COLL);
-    docRef.onSnapshot(snap=>{
-      setSync(!snap.metadata.fromCache, snap.metadata.fromCache?"Offline":"Synced");
-      if (!snap.exists){ docRef.set(state); return; }
-      const r = snap.data();
+    const db = firebase.database();
+    docRef = db.ref(COLL + "/main");
+    photoColl = db.ref(PHOTO_COLL);
+    db.ref(".info/connected").on("value", s => setSync(!!s.val(), s.val() ? "Synced" : "Offline"));
+    docRef.on("value", snap=>{
+      if (!snap.exists()){ docRef.set(state); return; }
+      const r = normalise(snap.val());
       if ((r.updated||0) > (state.updated||0)){ state = r; saveLocal(); render(); }
       else if ((state.updated||0) > (r.updated||0)){ docRef.set(state); }
-    }, ()=>setSync(false,"Offline"));
-    photoColl.onSnapshot(qs=>{
-      qs.docChanges().forEach(ch=>{
-        if (ch.type==="removed"){ delete photos[ch.doc.id]; try{localStorage.removeItem(LS_PH+ch.doc.id);}catch(e){} }
-        else { photos[ch.doc.id]=ch.doc.data().data; try{localStorage.setItem(LS_PH+ch.doc.id, ch.doc.data().data);}catch(e){} }
-      });
-      render();
-    }, ()=>{});
+    }, ()=>setSync(false,"No access"));
+    const onPhoto = s => { photos[s.key] = s.val().data; try{localStorage.setItem(LS_PH+s.key, s.val().data);}catch(e){} render(); };
+    photoColl.on("child_added", onPhoto);
+    photoColl.on("child_changed", onPhoto);
+    photoColl.on("child_removed", s => { delete photos[s.key]; try{localStorage.removeItem(LS_PH+s.key);}catch(e){} render(); });
   }catch(e){ setSync(false,"Sync error"); }
+}
+// Realtime Database drops empty arrays and nulls, and may return arrays as objects: put them back
+function normalise(r){
+  const arr = v => Array.isArray(v) ? v.filter(x=>x!=null) : (v && typeof v==="object" ? Object.values(v) : []);
+  r.chapters = arr(r.chapters).map(c=>({maybe:false, note:"", day:null, colour:"teal", ...c}));
+  r.priorities = arr(r.priorities).map(p=>({why:"", colour:"teal", ...p, queue: arr(p.queue)}));
+  r.done = arr(r.done);
+  return r;
 }
 
 /* ============ Dates ============ */
@@ -485,8 +490,8 @@ function shrink(file, max, q){
   });
 }
 function setPhoto(id, data){
-  if (data===null){ delete photos[id]; try{localStorage.removeItem(LS_PH+id);}catch(e){} if(photoColl) photoColl.doc(id).delete().catch(()=>{}); }
-  else { photos[id]=data; try{localStorage.setItem(LS_PH+id,data);}catch(e){} if(photoColl) photoColl.doc(id).set({data}).catch(()=>{}); }
+  if (data===null){ delete photos[id]; try{localStorage.removeItem(LS_PH+id);}catch(e){} if(photoColl) photoColl.child(id).remove().catch(()=>{}); }
+  else { photos[id]=data; try{localStorage.setItem(LS_PH+id,data);}catch(e){} if(photoColl) photoColl.child(id).set({data}).catch(()=>{}); }
 }
 function saveChapter(id){
   const v = {title:cT.value.trim(), month:cM.value || new Date().toISOString().slice(0,7),
