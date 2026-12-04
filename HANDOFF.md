@@ -1,0 +1,38 @@
+# Big Picture — HANDOFF
+
+A place to step back from the day-to-day: the year in chapters, three or four priorities with one small step each, and a look back at what's moved.
+Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.2.0**
+
+## Architecture
+- Single-file PWA at the repo root: `index.html` + `sw.js` + `manifest.json` (no `id`) + `icon-192.png` / `icon-512.png`. No build step.
+- In-page "Install app" button on `beforeinstallprompt`.
+- Every release: bump `VERSION` in `index.html` and `CACHE` in `sw.js` together.
+- localStorage keys are prefixed `bp-`: `bp-state` (whole plan), `bp-photo-<chapterId>`, `bp-tab`, `bp-dirty` (local changes not yet in the cloud), `bp-backup-day`.
+
+## Screens
+- **Year**: 12-month ribbon (coloured bars per chapter), swipeable chapter cards with countdowns and optional photo, and a peek at each priority's next step.
+- **Focus**: one card per priority showing only the top step of its queue. Ticking moves it to `done` and shows the next queued step, or an input for one.
+- **Look back**: steps done in the last 30 days / 2 months, chapters lived, past chapter cards, done list grouped by month.
+- **⋯ menu**: cloud sync (sign in/out, status, retry), import a plan (JSON file), export backup.
+
+## Data
+`{chapters:[{id, title, month:"YYYY-MM", day|null, note, colour, maybe}], priorities:[{id, title, why, colour, queue:[text]}], done:[{id, pid, ptitle, colour, text, date}], updated}`
+Colours: teal, lake, terracotta, forest, plum, gold, rose, slate.
+
+**The repo is public: no personal data in code.** The app starts empty. Ben's plan was given to him as a JSON file to import from the ⋯ menu.
+
+## Cloud sync
+- Firebase project `bigpicture-90857`, Realtime Database europe-west1, modular SDK 10.12.0 loaded from gstatic.
+- Off until `apiKey` and `appId` are filled in `FB_CONFIG`.
+- Sign-in required (email/password user made in the Firebase console). `database.rules.json` allows only Ben's UID on `bigpicture/` (replace `BEN_UID`, paste into Console → Realtime Database → Rules).
+- Layout: `bigpicture/data` (whole plan), `bigpicture/photos/<chapterId>` ({data: JPEG data URL, max 900px}), `bigpicture/backups/<YYYY-MM-DD>` (once a day on first load).
+- Launch: read the cloud first. Empty cloud → upload this phone's plan if it has one. Otherwise the cloud wins, unless this phone has offline edits (`bp-dirty`) newer than the cloud copy. A cleared phone never overwrites the cloud.
+- Whole-plan last-write-wins on `updated`. Fine for one person; would need per-item merging if Emily used it too.
+- Errors show as a toast and in the menu with Retry. Status dot on the ⋯ button (green synced, amber busy/offline, red problem, hollow signed out).
+
+## Reminders
+Google Calendar event "Big Picture: 20 minute look", Sundays and Wednesdays 8:30pm, pop-up at start.
+
+## Open threads
+- Fill in `apiKey`, `messagingSenderId`, `appId`; create Ben's login; put his UID in `database.rules.json` and publish the rules.
+- Add the live link to the calendar reminder and a tile on Home Dashboard.

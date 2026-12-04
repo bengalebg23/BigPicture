@@ -1,0 +1,10 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "bigpicture": {
+      ".read": "auth != null && auth.uid === 'BEN_UID'",
+      ".write": "auth != null && auth.uid === 'BEN_UID'"
+    }
+  }
+}

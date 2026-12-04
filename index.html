@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,13 +8,16 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Big Picture">
 <title>Big Picture</title>
-<link rel="manifest" id="manifest">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#f3eee4; --card:#fffdf8; --ink:#1b2324; --muted:#6c7374; --line:#e3dbcb;
   --accent:#1f4a4d; --accent-ink:#fff; --soft:#e2ebe8; --warm:#c8743f;
+  --ok:#4caf7d; --busy:#e0a03a; --err:#d0533f;
   --radius:20px; --nav-h:64px;
 }
 @media (prefers-color-scheme: dark){
@@ -30,12 +33,17 @@ header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;
 h1{font-family:Fraunces,serif;font-weight:700;font-size:32px;line-height:1.1;margin:0;letter-spacing:-.015em}
 h2{font-family:Fraunces,serif;font-weight:600;font-size:21px;margin:0}
 .sub{color:var(--muted);font-size:13px}
-.sync{font-size:12px;color:var(--muted);white-space:nowrap;display:flex;align-items:center;gap:6px}
-.sync i{width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.5}
-.sync.on i{background:#4caf7d;opacity:1}
+.menu-btn{position:relative;border:1px solid var(--line);background:var(--card);border-radius:12px;width:40px;height:40px;cursor:pointer;font-size:20px;line-height:1;flex:none}
+.sync-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.menu-btn .sync-dot{position:absolute;top:-3px;right:-3px;border:2px solid var(--bg)}
+.sync-dot.ok{background:var(--ok)} .sync-dot.busy{background:var(--busy)} .sync-dot.err{background:var(--err)}
+.sync-dot.off{background:transparent;border:2px solid var(--muted)!important}
+.sync-dot[hidden]{display:none}
 .sec-h{display:flex;justify-content:space-between;align-items:baseline;margin:22px 0 10px;gap:8px}
 .link{border:none;background:none;color:var(--accent);font-weight:600;cursor:pointer;padding:4px 0;font-size:14px}
 .empty{color:var(--muted);font-size:14px;padding:8px 0}
+.welcome{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-top:8px}
+.welcome p{margin:6px 0 14px;color:var(--muted)}
 
 /* ---- Month ribbon ---- */
 .ribbon{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin-top:4px}
@@ -84,10 +92,10 @@ h2{font-family:Fraunces,serif;font-weight:600;font-size:21px;margin:0}
 .fc.popped .tick svg{opacity:1}
 .fc .st{font-family:Fraunces,serif;font-size:21px;font-weight:600;line-height:1.25;flex:1;padding-top:2px}
 .fc .next{margin-top:14px;display:flex;gap:8px}
-.fc .next input{flex:1;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:12px;padding:10px 12px;font:inherit}
+.fc .next input{flex:1;min-width:0;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:12px;padding:10px 12px;font:inherit}
 .fc .next input::placeholder{color:rgba(255,255,255,.75)}
 .fc .next button{background:#fff;color:#1b2324;border:none;border-radius:12px;padding:0 14px;font-weight:700;cursor:pointer}
-.fc .meta{margin-top:12px;font-size:12px;opacity:.75;display:flex;justify-content:space-between}
+.fc .meta{margin-top:12px;font-size:12px;opacity:.75}
 .fc .edit{border:none;background:none;color:#fff;opacity:.8;cursor:pointer;font-size:12px;font-weight:600;padding:0}
 .burst{position:absolute;pointer-events:none;width:8px;height:8px;border-radius:50%;background:#fff;animation:burst .6s ease-out forwards}
 @keyframes burst{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
@@ -119,8 +127,8 @@ nav button.active{color:var(--accent)}
 .sheet{background:var(--card);width:100%;max-width:520px;max-height:90vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 @media(min-width:600px){.sheet-bg{align-items:center}.sheet{border-radius:22px}}
 .f{margin-bottom:12px}
-.f label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px;font-weight:500}
-.f input[type=text],.f input[type=month],.f input[type=number],.f textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.f label,.legend{display:block;font-size:13px;color:var(--muted);margin-bottom:4px;font-weight:500}
+.f input[type=text],.f input[type=email],.f input[type=password],.f input[type=month],.f input[type=number],.f textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px}
 .row2{display:grid;grid-template-columns:2fr 1fr;gap:10px}
 .swatches{display:flex;gap:8px;flex-wrap:wrap}
 .sw{width:34px;height:34px;border-radius:50%;border:3px solid transparent;cursor:pointer}
@@ -130,8 +138,17 @@ nav button.active{color:var(--accent)}
 .photo-prev{width:100%;aspect-ratio:16/9;border-radius:14px;background:var(--bg) center/cover;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;cursor:pointer}
 .acts{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:8px}
 .btn{background:var(--accent);color:var(--accent-ink);border:none;border-radius:12px;padding:11px 18px;font-weight:700;cursor:pointer}
+.btn.line{background:none;color:var(--ink);border:1px solid var(--line);font-weight:600}
 .btn.ghost{background:none;color:var(--ink);font-weight:600}
 .btn.danger{background:none;color:var(--warm);font-weight:600;padding-left:0}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.menu-sec{border-top:1px solid var(--line);padding:14px 0}
+.menu-sec:first-of-type{border-top:none;padding-top:4px}
+.sync-line{display:flex;gap:8px;align-items:center;margin:4px 0}
+.err-txt{color:var(--err);font-size:13px;margin:4px 0}
+.ver{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.2);opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
 </style>
 </head>
 <body>
@@ -142,9 +159,10 @@ nav button.active{color:var(--accent)}
     <div class="pad">
       <header>
         <div><div class="sub" id="today"></div><h1>The year ahead</h1></div>
-        <div class="sync" id="sync"><i></i><span>Local</span></div>
+        <button class="menu-btn" onclick="openMenu()" aria-label="Menu">⋯<span class="sync-dot off" id="sync-dot" hidden></span></button>
       </header>
       <div class="ribbon" id="ribbon"></div>
+      <div id="welcome"></div>
     </div>
     <div class="pad sec-h"><h2>Coming up</h2><button class="link" onclick="editChapter()">+ Chapter</button></div>
     <div class="strip" id="strip"></div>
@@ -187,24 +205,34 @@ nav button.active{color:var(--accent)}
 </div></nav>
 
 <div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
 <input type="file" id="photoIn" accept="image/*" hidden>
+<input type="file" id="importIn" accept="application/json,.json" hidden>
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-/* ============ CONFIG: Firebase Realtime Database ============ */
-const FIREBASE_CONFIG = {
+/* ============ Version ============ */
+const VERSION = '0.2.0';
+
+/* ============ Firebase (Realtime Database, europe-west1) ============
+   Sync stays off until apiKey and appId are filled in.
+   Repo is public: the web config is fine here, personal data is not. */
+const FB_CONFIG = {
   apiKey: "",
   authDomain: "bigpicture-90857.firebaseapp.com",
   databaseURL: "https://bigpicture-90857-default-rtdb.europe-west1.firebasedatabase.app",
   projectId: "bigpicture-90857",
-  storageBucket: "",
+  storageBucket: "bigpicture-90857.firebasestorage.app",
   messagingSenderId: "",
   appId: ""
 };
-const COLL = "bigpicture";          // main doc: bigpicture/main
-const PHOTO_COLL = "bigpicture_photos"; // one doc per chapter photo
-const LS = "bigpicture.v2", LS_PH = "bigpicture.photos.";
+const FB_ON = !!(FB_CONFIG.apiKey && FB_CONFIG.appId);
+const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.0/';
+
+/* ============ Storage (prefixed: every app shares the github.io origin) ============ */
+const LS_STATE = 'bp-state', LS_PH = 'bp-photo-', LS_TAB = 'bp-tab', LS_DIRTY = 'bp-dirty', LS_BACKUP = 'bp-backup-day';
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } }
+function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
 
 /* ============ Palette ============ */
 const COLOURS = {
@@ -214,82 +242,161 @@ const COLOURS = {
 };
 const grad = c => { const p = COLOURS[c]||COLOURS.teal; return `linear-gradient(150deg,${p[0]},${p[1]})`; };
 
-/* ============ Seed ============ */
+/* ============ State ============
+   No personal data in this file: the repo is public. Start empty; import a plan from the ⋯ menu. */
 const uid = () => Math.random().toString(36).slice(2,10);
-const SEED = () => ({
-  chapters: [
-    {id:uid(),month:"2026-12",day:10,title:"TQC interview",note:"Nottingham",colour:"slate",maybe:false},
-    {id:uid(),month:"2026-12",day:25,title:"Christmas",note:"",colour:"rose",maybe:false},
-    {id:uid(),month:"2027-01",day:null,title:"The January lull",note:"Quiet stretch: plan the year",colour:"slate",maybe:false},
-    {id:uid(),month:"2027-06",day:null,title:"Summer holiday",note:"",colour:"gold",maybe:false},
-    {id:uid(),month:"2027-09",day:null,title:"Vivian moves up",note:"Nursery move · preschool search",colour:"forest",maybe:false},
-    {id:uid(),month:"2027-09",day:null,title:"Reuben starts Year 3",note:"",colour:"plum",maybe:false},
-    {id:uid(),month:"2027-10",day:null,title:"Lake Garda",note:"Ten years with Emily",colour:"lake",maybe:false},
-    {id:uid(),month:"2027-12",day:null,title:"Lapland",note:"Thinking about it",colour:"teal",maybe:true}
-  ],
-  priorities: [
-    {id:uid(),title:"Work direction",why:"Stay through the restructure, or move",colour:"teal",
-      queue:["Write down what my ideal restructured MIRA role looks like","Find out more about the Camlock role"]},
-    {id:uid(),title:"Vivian's preschool",why:"Ready for September",colour:"forest",
-      queue:["Check when preschool applications open","Shortlist two or three preschools"]},
-    {id:uid(),title:"Lake Garda",why:"October · ten year anniversary",colour:"lake",
-      queue:["Pick the dates","Book whichever's harder to get: flights or hotel"]},
-    {id:uid(),title:"Calmer rhythm",why:"Out of the hour-by-hour",colour:"terracotta",
-      queue:["Block a weekly 20 minutes to open this app","After a big deadline, first hour on big picture, not the inbox"]}
-  ],
-  done: [],
-  updated: 0
-});
-
-/* ============ State ============ */
-let state = load() || SEED();
-let photos = {};           // chapterId -> dataURL
-let docRef = null, photoColl = null, lastPush = 0;
-
-function load(){ try{ return JSON.parse(localStorage.getItem(LS)); }catch(e){ return null; } }
-function saveLocal(){ try{ localStorage.setItem(LS, JSON.stringify(state)); }catch(e){} }
-function loadPhotosLocal(){
-  for (const c of state.chapters){ try{ const p = localStorage.getItem(LS_PH+c.id); if(p) photos[c.id]=p; }catch(e){} }
-}
-function save(){
-  state.updated = Date.now(); lastPush = state.updated;
-  saveLocal(); render();
-  if (docRef) docRef.set(state).catch(()=>setSync(false,"Sync error"));
-}
-function setSync(on,label){ const s=document.getElementById("sync"); s.className="sync"+(on?" on":""); s.querySelector("span").textContent=label; }
-
-function initFirebase(){
-  if (!FIREBASE_CONFIG.databaseURL || typeof firebase==="undefined") return;
-  try{
-    firebase.initializeApp(FIREBASE_CONFIG);
-    const db = firebase.database();
-    docRef = db.ref(COLL + "/main");
-    photoColl = db.ref(PHOTO_COLL);
-    db.ref(".info/connected").on("value", s => setSync(!!s.val(), s.val() ? "Synced" : "Offline"));
-    docRef.on("value", snap=>{
-      if (!snap.exists()){ docRef.set(state); return; }
-      const r = normalise(snap.val());
-      if ((r.updated||0) > (state.updated||0)){ state = r; saveLocal(); render(); }
-      else if ((state.updated||0) > (r.updated||0)){ docRef.set(state); }
-    }, ()=>setSync(false,"No access"));
-    const onPhoto = s => { photos[s.key] = s.val().data; try{localStorage.setItem(LS_PH+s.key, s.val().data);}catch(e){} render(); };
-    photoColl.on("child_added", onPhoto);
-    photoColl.on("child_changed", onPhoto);
-    photoColl.on("child_removed", s => { delete photos[s.key]; try{localStorage.removeItem(LS_PH+s.key);}catch(e){} render(); });
-  }catch(e){ setSync(false,"Sync error"); }
-}
-// Realtime Database drops empty arrays and nulls, and may return arrays as objects: put them back
+const EMPTY = () => ({chapters:[], priorities:[], done:[], updated:0});
 function normalise(r){
+  r = r && typeof r === "object" ? r : {};
   const arr = v => Array.isArray(v) ? v.filter(x=>x!=null) : (v && typeof v==="object" ? Object.values(v) : []);
-  r.chapters = arr(r.chapters).map(c=>({maybe:false, note:"", day:null, colour:"teal", ...c}));
-  r.priorities = arr(r.priorities).map(p=>({why:"", colour:"teal", ...p, queue: arr(p.queue)}));
-  r.done = arr(r.done);
-  return r;
+  return {
+    chapters: arr(r.chapters).filter(c=>c && c.title && c.month).map(c=>({id:c.id||uid(), title:String(c.title), month:String(c.month),
+      day: c.day? Number(c.day) : null, note: c.note||"", colour: COLOURS[c.colour]? c.colour : "teal", maybe: !!c.maybe})),
+    priorities: arr(r.priorities).filter(p=>p && p.title).map(p=>({id:p.id||uid(), title:String(p.title), why:p.why||"",
+      colour: COLOURS[p.colour]? p.colour : "teal", queue: arr(p.queue).map(String)})),
+    done: arr(r.done).filter(d=>d && d.text),
+    updated: Number(r.updated)||0
+  };
 }
+let state = (()=>{ try{ const s = JSON.parse(lsGet(LS_STATE)); return s ? normalise(s) : EMPTY(); }catch(e){ return EMPTY(); } })();
+let photos = {};
+for (const c of state.chapters){ const p = lsGet(LS_PH+c.id); if (p) photos[c.id] = p; }
+const hasContent = s => s.chapters.length || s.priorities.length || s.done.length;
+
+function saveLocal(){ lsSet(LS_STATE, JSON.stringify(state)); }
+function save(){
+  state.updated = Date.now();
+  saveLocal(); lsSet(LS_DIRTY, "1");
+  setTimeout(render, 0);
+  syncPush();
+}
+
+/* ============ Toast ============ */
+let toastT;
+function toast(msg){ const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove("show"), 3200); }
+
+/* ============ Cloud sync ============
+   Sign-in required. Read the cloud first; a fresh or cleared phone never overwrites it. */
+const sync = {A:null, D:null, auth:null, db:null, user:null, online:false, ready:false, starting:false, error:"", unsubs:[]};
+const fbRef = p => sync.D.ref(sync.db, "bigpicture/" + p);
+function syncFail(err){
+  const msg = String((err && (err.code || err.message)) || err || "unknown error");
+  if (msg !== sync.error) toast("Cloud sync problem: " + msg);
+  sync.error = msg; syncStatus();
+}
+async function syncStart(){
+  if (!FB_ON || sync.db || sync.starting) return;
+  sync.starting = true; syncStatus();
+  try{
+    const [appM, authM, dbM] = await Promise.all([import(FB_SDK+"firebase-app.js"), import(FB_SDK+"firebase-auth.js"), import(FB_SDK+"firebase-database.js")]);
+    const app = appM.initializeApp(FB_CONFIG);
+    sync.A = authM; sync.D = dbM; sync.auth = authM.getAuth(app); sync.db = dbM.getDatabase(app);
+  }catch(err){ sync.starting = false; syncStatus(); return; } // offline at launch: retried on 'online'
+  sync.starting = false;
+  sync.D.onValue(sync.D.ref(sync.db, ".info/connected"), s => { sync.online = !!s.val(); syncStatus(); if (sync.online) syncPush(); });
+  sync.A.onAuthStateChanged(sync.auth, user => {
+    sync.unsubs.forEach(u=>u()); sync.unsubs = [];
+    sync.user = user; sync.ready = false; sync.error = "";
+    if (user){
+      sync.unsubs.push(sync.D.onValue(fbRef("data"), snap => onRemote(snap.val()), syncFail));
+      const onPh = s => { const d = s.val() && s.val().data; if (!d) return; photos[s.key] = d; lsSet(LS_PH+s.key, d); setTimeout(render,0); };
+      sync.unsubs.push(sync.D.onChildAdded(fbRef("photos"), onPh, syncFail));
+      sync.unsubs.push(sync.D.onChildChanged(fbRef("photos"), onPh, syncFail));
+      sync.unsubs.push(sync.D.onChildRemoved(fbRef("photos"), s => { delete photos[s.key]; lsDel(LS_PH+s.key); setTimeout(render,0); }, syncFail));
+    }
+    syncStatus();
+  });
+}
+window.addEventListener("online", syncStart);
+
+function onRemote(val){
+  const dirty = lsGet(LS_DIRTY) === "1";
+  if (!sync.ready){
+    sync.ready = true;
+    if (!val){                               // cloud empty: send this phone's copy up if it has anything
+      if (hasContent(state)) syncPush(); else lsDel(LS_DIRTY);
+      syncStatus(); return;
+    }
+    const r = normalise(val);
+    dailyBackup(r);
+    if (dirty && state.updated > r.updated){ syncPush(); syncStatus(); return; } // offline edits here are newer
+    state = r; saveLocal(); lsDel(LS_DIRTY); setTimeout(render,0); syncStatus(); return;
+  }
+  if (!val) return;
+  const r = normalise(val);
+  if (r.updated > state.updated){ state = r; saveLocal(); lsDel(LS_DIRTY); setTimeout(render,0); }
+  syncStatus();
+}
+function syncPush(){
+  if (!sync.user || !sync.ready || lsGet(LS_DIRTY) !== "1") { syncStatus(); return; }
+  const sent = state.updated;
+  sync.D.set(fbRef("data"), JSON.parse(JSON.stringify(state)))
+    .then(()=>{ if (state.updated === sent) lsDel(LS_DIRTY); sync.error = ""; syncStatus(); })
+    .catch(syncFail);
+  syncStatus();
+}
+function dailyBackup(r){
+  const day = new Date().toISOString().slice(0,10);
+  if (lsGet(LS_BACKUP) === day || !hasContent(r)) return;
+  sync.D.set(fbRef("backups/"+day), r).then(()=>lsSet(LS_BACKUP, day)).catch(syncFail);
+}
+function cloudPhoto(id, data){
+  if (!sync.user) return;
+  const ref = fbRef("photos/"+id);
+  (data === null ? sync.D.remove(ref) : sync.D.set(ref, {data})).catch(syncFail);
+}
+
+function syncMode(){ return !FB_ON ? "none" : sync.user ? "in" : "out"; }
+function syncLabel(){
+  if (sync.error) return {txt:"Problem: " + sync.error + ". Tap Retry, or check the Firebase rules.", cls:"err"};
+  if (!sync.db) return {txt: sync.starting ? "Connecting…" : "Offline. Changes are kept on this phone.", cls:"busy"};
+  if (!sync.online) return {txt:"Offline. Changes upload when you're back online.", cls:"busy"};
+  if (!sync.ready) return {txt:"Syncing…", cls:"busy"};
+  if (lsGet(LS_DIRTY) === "1") return {txt:"Saving…", cls:"busy"};
+  return {txt:"Synced", cls:"ok"};
+}
+function syncStatus(){
+  const dot = document.getElementById("sync-dot"), mode = syncMode();
+  if (dot){ dot.hidden = mode === "none"; dot.className = "sync-dot " + (mode === "out" ? "off" : syncLabel().cls); }
+  const box = document.getElementById("sync-box");
+  if (box) box.innerHTML = syncBoxInner();
+}
+function syncBoxInner(){
+  const mode = syncMode();
+  if (mode === "none") return `<span class="legend">Cloud sync</span><p class="sub" style="margin:0">Not set up yet: saved on this phone only. Export a backup now and then.</p>`;
+  if (mode === "out") return `<span class="legend">Cloud sync</span>
+    <p class="sub" style="margin:0 0 8px">Sign in to sync between devices. Until then it's saved on this phone only.</p>
+    <div class="f"><input type="email" id="sync-email" placeholder="Email" autocomplete="username" inputmode="email">
+    <input type="password" id="sync-pw" placeholder="Password" autocomplete="current-password"></div>
+    <p class="err-txt" id="sync-err" hidden></p>
+    <button class="btn" onclick="syncSignIn()">Sign in</button>`;
+  const s = syncLabel();
+  return `<span class="legend">Cloud sync</span>
+    <p class="sync-line"><span class="sync-dot ${s.cls}"></span>${esc(s.txt)}</p>
+    <p class="sub" style="margin:0">Signed in as ${esc(sync.user.email||"")}.</p>
+    <div class="btn-row">${sync.error?`<button class="btn line" onclick="sync.error='';syncPush();syncStatus()">Retry</button>`:""}
+    <button class="btn line" onclick="syncSignOut()">Sign out</button></div>`;
+}
+async function syncSignIn(){
+  const email = (document.getElementById("sync-email")||{}).value || "", pw = (document.getElementById("sync-pw")||{}).value || "";
+  const err = document.getElementById("sync-err");
+  const show = m => { if (err){ err.textContent = m; err.hidden = !m; } };
+  if (!email.trim() || !pw) return show("Enter the email and password.");
+  if (!sync.auth){ await syncStart(); if (!sync.auth) return show("Can't reach Firebase. Check you're online."); }
+  show("");
+  try{ await sync.A.signInWithEmailAndPassword(sync.auth, email.trim(), pw); toast("Signed in. Syncing…"); }
+  catch(e){
+    const c = (e && e.code) || "";
+    show(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c) ? "That email or password isn't right."
+      : /network/.test(c) ? "Can't reach Firebase. Check you're online." : "Sign-in failed: " + (c || e));
+  }
+}
+async function syncSignOut(){ try{ await sync.A.signOut(sync.auth); toast("Signed out. Your plan stays on this phone."); }catch(e){ syncFail(e); } }
 
 /* ============ Dates ============ */
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today0 = () => { const d=new Date(); d.setHours(0,0,0,0); return d; };
+const monthKey = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
 function chStart(c){ const [y,m]=c.month.split("-").map(Number); return new Date(y,m-1,c.day||1); }
 function chEnd(c){ const [y,m]=c.month.split("-").map(Number); return c.day? new Date(y,m-1,c.day) : new Date(y,m,0); }
 const isPast = c => chEnd(c) < today0();
@@ -313,33 +420,35 @@ const byDate = (a,b) => chStart(a)-chStart(b);
 /* ============ Render ============ */
 function render(){
   document.getElementById("today").textContent = new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
-  renderRibbon(); renderStrip(); renderPeek(); renderFocus(); renderBack();
+  renderWelcome(); renderRibbon(); renderStrip(); renderPeek(); renderFocus(); renderBack();
 }
-
-function cardBg(c){
-  return photos[c.id] ? `background-image:url('${photos[c.id]}')` : `background:${grad(c.colour)}`;
+function renderWelcome(){
+  document.getElementById("welcome").innerHTML = hasContent(state) ? "" :
+    `<div class="welcome"><h2>Start your big picture</h2>
+      <p>Add the year's big chapters and the few things that matter, or import a plan you've been given.</p>
+      <div class="btn-row"><button class="btn" onclick="document.getElementById('importIn').click()">Import a plan</button>
+      <button class="btn line" onclick="editChapter()">Add a chapter</button></div></div>`;
 }
+function cardBg(c){ return photos[c.id] ? `background-image:url('${photos[c.id]}')` : `background:${grad(c.colour)}`; }
 function chapterCard(c, small){
   const cd = countdown(c), past = isPast(c);
   return `<button class="cc ${small?"small":""}" style="${cardBg(c)}" onclick="editChapter('${c.id}')" id="cc-${c.id}">
     <div class="shade"></div>
     <div class="top"><span class="pill">${esc(whenLabel(c))}</span>${c.maybe?`<span class="pill">maybe</span>`:""}</div>
     <div class="bot">
-      ${past?"":`<div class="count">${cd.n}<small>${cd.u?(cd.n==="Now"?"":cd.u+" to go"):""}</small></div>`}
+      ${past?"":`<div class="count">${cd.n}<small>${cd.u?cd.u+" to go":""}</small></div>`}
       <div class="t">${esc(c.title)}</div>
       ${c.note?`<div class="n">${esc(c.note)}</div>`:""}
     </div></button>`;
 }
-
 function renderRibbon(){
-  const t = new Date(); const out = [];
+  const t = new Date(), out = [];
   for (let i=0;i<12;i++){
-    const d = new Date(t.getFullYear(), t.getMonth()+i, 1);
-    const key = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+    const d = new Date(t.getFullYear(), t.getMonth()+i, 1), key = monthKey(d);
     const chs = state.chapters.filter(c=>c.month===key);
     const lbl = d.toLocaleDateString("en-GB",{month:"short"}).slice(0,1) + (d.getMonth()===0&&i>0?"'"+String(d.getFullYear()).slice(2):"");
     out.push(`<button class="rm ${i===0?"now":""}" onclick="jumpTo('${key}')" title="${d.toLocaleDateString("en-GB",{month:"long",year:"numeric"})}">
-      <div class="bar">${chs.slice(0,4).map(c=>`<span style="background:${COLOURS[c.colour]?.[1]||"#888"}"></span>`).join("")}</div>
+      <div class="bar">${chs.slice(0,4).map(c=>`<span style="background:${COLOURS[c.colour][1]}"></span>`).join("")}</div>
       <div class="ml">${lbl}</div></button>`);
   }
   document.getElementById("ribbon").innerHTML = out.join("");
@@ -347,65 +456,59 @@ function renderRibbon(){
 function jumpTo(key){
   const c = state.chapters.filter(c=>c.month===key && !isPast(c)).sort(byDate)[0];
   if (!c){ editChapter(null, key); return; }
-  document.getElementById("cc-"+c.id)?.scrollIntoView({behavior:"smooth",inline:"start",block:"nearest"});
+  const el = document.getElementById("cc-"+c.id);
+  if (el) el.scrollIntoView({behavior:"smooth",inline:"start",block:"nearest"});
 }
-
 function renderStrip(){
   const up = state.chapters.filter(c=>!isPast(c)).sort(byDate);
   document.getElementById("strip").innerHTML = up.map(c=>chapterCard(c)).join("") +
     `<button class="cc add" onclick="editChapter()">+ Add a chapter</button>`;
 }
-
 function renderPeek(){
   const el = document.getElementById("peek");
-  if (!state.priorities.length){ el.innerHTML = `<div class="empty">No priorities yet.</div>`; return; }
+  if (!state.priorities.length){ el.innerHTML = `<div class="empty">No priorities yet. Add three or four in Focus.</div>`; return; }
   el.innerHTML = state.priorities.map(p=>`<div class="peek-row" onclick="go('focus')">
-      <span class="dot" style="background:${COLOURS[p.colour]?.[1]}"></span>
+      <span class="dot" style="background:${COLOURS[p.colour][1]}"></span>
       <div><div class="pt">${esc(p.title)}</div><div class="ps">${p.queue[0]?esc(p.queue[0]):`<span class="sub">Needs a next step</span>`}</div></div>
     </div>`).join("");
 }
-
 function renderFocus(){
   const el = document.getElementById("focus");
   if (!state.priorities.length){ el.innerHTML = `<div class="empty">Add the three or four things that genuinely matter.</div>`; return; }
   el.innerHTML = state.priorities.map(p=>{
-    const doneN = state.done.filter(d=>d.pid===p.id).length;
-    const step = p.queue[0];
+    const doneN = state.done.filter(d=>d.pid===p.id).length, step = p.queue[0];
     return `<div class="fc" id="fc-${p.id}" style="background:${grad(p.colour)}">
       <div class="ft"><span>${esc(p.title)}</span><button class="edit" onclick="editPriority('${p.id}')">Edit</button></div>
       ${p.why?`<div class="fw">${esc(p.why)}</div>`:""}
       ${step ? `<div class="step">
           <button class="tick" aria-label="Done" onclick="tick('${p.id}')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1b2324" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></button>
-          <div class="st">${esc(step)}</div></div>` : ""}
-      ${!step ? `<div class="next"><input type="text" placeholder="What's the next small step?" onkeydown="if(event.key==='Enter')addStep('${p.id}',this)"><button onclick="addStep('${p.id}',this.previousElementSibling)">Add</button></div>` : ""}
-      <div class="meta"><span>${doneN} done${p.queue.length>1?` · ${p.queue.length-1} lined up`:""}</span></div>
+          <div class="st">${esc(step)}</div></div>`
+        : `<div class="next"><input type="text" placeholder="What's the next small step?" onkeydown="if(event.key==='Enter')addStep('${p.id}',this)"><button onclick="addStep('${p.id}',this.previousElementSibling)">Add</button></div>`}
+      <div class="meta">${doneN} done${p.queue.length>1?` · ${p.queue.length-1} lined up`:""}</div>
     </div>`;
   }).join("");
 }
-
 function renderBack(){
   const t = today0();
   const d30 = state.done.filter(d=>t - d.date < 30*864e5).length;
   const d60 = state.done.filter(d=>t - d.date < 61*864e5).length;
-  const lived = state.chapters.filter(isPast).length;
+  const past = state.chapters.filter(isPast).sort((a,b)=>byDate(b,a));
   document.getElementById("stats").innerHTML =
     `<div class="stat"><b>${d30}</b><span>steps, last 30 days</span></div>
      <div class="stat"><b>${d60}</b><span>steps, last 2 months</span></div>
-     <div class="stat"><b>${lived}</b><span>chapters lived</span></div>`;
-  const past = state.chapters.filter(isPast).sort((a,b)=>byDate(b,a));
+     <div class="stat"><b>${past.length}</b><span>chapters lived</span></div>`;
   document.getElementById("pastGrid").innerHTML = past.length ? past.map(c=>chapterCard(c,true)).join("")
     : `<div class="empty">Chapters move here once they've happened. Add a photo to each one.</div>`;
-  // Done grouped by month
   const groups = {};
   for (const d of [...state.done].sort((a,b)=>b.date-a.date)){
     const k = new Date(d.date).toLocaleDateString("en-GB",{month:"long",year:"numeric"});
-    (groups[k] ||= []).push(d);
+    (groups[k] = groups[k] || []).push(d);
   }
   const keys = Object.keys(groups);
   document.getElementById("doneList").innerHTML = keys.length ? keys.map(k=>`<h3>${k}</h3>${groups[k].map(d=>{
-      const p = state.priorities.find(p=>p.id===d.pid);
-      return `<div class="di"><span class="dot" style="margin-top:7px;background:${COLOURS[p?.colour||d.colour]?.[1]||"#888"}"></span>
-        <div class="dt">${esc(d.text)}<div class="sub">${esc(p?.title||d.ptitle||"")}</div></div>
+      const p = state.priorities.find(x=>x.id===d.pid), col = (COLOURS[(p&&p.colour)||d.colour]||COLOURS.slate)[1];
+      return `<div class="di"><span class="dot" style="margin-top:7px;background:${col}"></span>
+        <div class="dt">${esc(d.text)}<div class="sub">${esc((p&&p.title)||d.ptitle||"")}</div></div>
         <span class="dd">${new Date(d.date).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}</span></div>`;
     }).join("")}`).join("")
     : `<div class="empty">Tick off a step in Focus and it lands here.</div>`;
@@ -415,17 +518,14 @@ function renderBack(){
 function go(s){
   document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active", x.id==="s-"+s));
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active", b.dataset.s===s));
-  window.scrollTo(0,0);
-  try{ localStorage.setItem("bigpicture.tab", s); }catch(e){}
+  window.scrollTo(0,0); lsSet(LS_TAB, s);
 }
-
 function tick(pid){
   const p = state.priorities.find(x=>x.id===pid); if(!p||!p.queue.length) return;
-  const card = document.getElementById("fc-"+pid);
-  card.classList.add("popped");
-  const btn = card.querySelector(".tick"), r = btn.getBoundingClientRect(), cr = card.getBoundingClientRect();
+  const card = document.getElementById("fc-"+pid); card.classList.add("popped");
+  const r = card.querySelector(".tick").getBoundingClientRect(), cr = card.getBoundingClientRect();
   for (let i=0;i<12;i++){
-    const b = document.createElement("span"); b.className="burst";
+    const b = document.createElement("span"); b.className = "burst";
     const a = (i/12)*Math.PI*2, dist = 30+Math.random()*25;
     b.style.left = (r.left-cr.left+r.width/2-4)+"px"; b.style.top = (r.top-cr.top+r.height/2-4)+"px";
     b.style.setProperty("--dx", Math.cos(a)*dist+"px"); b.style.setProperty("--dy", Math.sin(a)*dist+"px");
@@ -436,7 +536,7 @@ function tick(pid){
     const text = p.queue.shift();
     state.done.push({id:uid(), pid, ptitle:p.title, colour:p.colour, text, date:Date.now()});
     save();
-    const inp = document.querySelector(`#fc-${pid} .next input`); if (inp) inp.focus();
+    setTimeout(()=>{ const inp = document.querySelector(`#fc-${pid} .next input`); if (inp) inp.focus(); }, 20);
   }, 550);
 }
 function addStep(pid, input){
@@ -446,22 +546,31 @@ function addStep(pid, input){
 
 /* ============ Sheets ============ */
 const sheetBg = document.getElementById("sheetBg"), sheet = document.getElementById("sheet");
+let pendingPhoto; // undefined = unchanged, null = remove, string = new
 function openSheet(html){ sheet.innerHTML = html; sheetBg.classList.add("open"); }
 function closeSheet(){ sheetBg.classList.remove("open"); pendingPhoto = undefined; }
 sheetBg.addEventListener("click", e=>{ if(e.target===sheetBg) closeSheet(); });
 function swatches(sel){
   return `<div class="swatches">${Object.keys(COLOURS).map(k=>`<button type="button" class="sw ${k===sel?"on":""}" data-c="${k}" style="background:${grad(k)}" onclick="this.parentNode.querySelectorAll('.sw').forEach(s=>s.classList.remove('on'));this.classList.add('on')"></button>`).join("")}</div>`;
 }
-const pickedColour = () => sheet.querySelector(".sw.on")?.dataset.c || "teal";
+const pickedColour = () => { const s = sheet.querySelector(".sw.on"); return s ? s.dataset.c : "teal"; };
 
-let pendingPhoto; // undefined = unchanged, null = remove, string = new
+function openMenu(){
+  openSheet(`<h2 style="margin-bottom:12px">Big Picture</h2>
+    <div class="menu-sec" id="sync-box">${syncBoxInner()}</div>
+    <div class="menu-sec"><span class="legend">Your plan</span>
+      <div class="btn-row"><button class="btn line" onclick="document.getElementById('importIn').click()">Import a plan</button>
+      <button class="btn line" onclick="exportPlan()">Export backup</button></div></div>
+    <div class="ver">v${VERSION}</div>`);
+}
+
 function editChapter(id, month){
   pendingPhoto = undefined;
   const c = id ? state.chapters.find(x=>x.id===id)
-    : {month: month || new Date().toISOString().slice(0,7), day:null, title:"", note:"", colour:"teal", maybe:false};
+    : {month: month || monthKey(new Date()), day:null, title:"", note:"", colour:"teal", maybe:false};
   const ph = id && photos[id];
   openSheet(`<h2 style="margin-bottom:14px">${id?"Edit":"New"} chapter</h2>
-    <div class="f"><label>What</label><input type="text" id="cT" value="${esc(c.title)}" placeholder="e.g. Lake Garda"></div>
+    <div class="f"><label>What</label><input type="text" id="cT" value="${esc(c.title)}" placeholder="e.g. Summer holiday"></div>
     <div class="row2">
       <div class="f"><label>Month</label><input type="month" id="cM" value="${c.month}"></div>
       <div class="f"><label>Day (optional)</label><input type="number" id="cD" min="1" max="31" value="${c.day||""}"></div>
@@ -476,27 +585,30 @@ function editChapter(id, month){
   if (!id) setTimeout(()=>document.getElementById("cT").focus(), 50);
 }
 document.getElementById("photoIn").addEventListener("change", async e=>{
-  const f = e.target.files[0]; e.target.value=""; if(!f) return;
-  pendingPhoto = await shrink(f, 900, .72);
-  const p = document.getElementById("phPrev"); if(p){ p.style.backgroundImage=`url('${pendingPhoto}')`; p.textContent=""; }
+  const f = e.target.files[0]; e.target.value = ""; if(!f) return;
+  try{ pendingPhoto = await shrink(f, 900, .72); }catch(err){ toast("Couldn't read that photo."); return; }
+  const p = document.getElementById("phPrev"); if (p){ p.style.backgroundImage = `url('${pendingPhoto}')`; p.textContent = ""; }
 });
 function shrink(file, max, q){
   return new Promise((res,rej)=>{
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = ()=>{ const s = Math.min(1, max/Math.max(img.width,img.height));
-      const cv = document.createElement("canvas"); cv.width=Math.round(img.width*s); cv.height=Math.round(img.height*s);
+      const cv = document.createElement("canvas"); cv.width = Math.round(img.width*s); cv.height = Math.round(img.height*s);
       cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height); URL.revokeObjectURL(url); res(cv.toDataURL("image/jpeg",q)); };
     img.onerror = rej; img.src = url;
   });
 }
 function setPhoto(id, data){
-  if (data===null){ delete photos[id]; try{localStorage.removeItem(LS_PH+id);}catch(e){} if(photoColl) photoColl.child(id).remove().catch(()=>{}); }
-  else { photos[id]=data; try{localStorage.setItem(LS_PH+id,data);}catch(e){} if(photoColl) photoColl.child(id).set({data}).catch(()=>{}); }
+  if (data === null){ delete photos[id]; lsDel(LS_PH+id); }
+  else { photos[id] = data; if (!lsSet(LS_PH+id, data) && !sync.user) toast("Phone storage is full: sign in to keep photos in the cloud."); }
+  cloudPhoto(id, data);
 }
 function saveChapter(id){
-  const v = {title:cT.value.trim(), month:cM.value || new Date().toISOString().slice(0,7),
-    day: parseInt(cD.value)||null, note:cN.value.trim(), colour:pickedColour(), maybe:cY.checked};
-  if(!v.title){ cT.focus(); return; }
+  const t = document.getElementById("cT");
+  const v = {title:t.value.trim(), month:document.getElementById("cM").value || monthKey(new Date()),
+    day: parseInt(document.getElementById("cD").value)||null, note:document.getElementById("cN").value.trim(),
+    colour:pickedColour(), maybe:document.getElementById("cY").checked};
+  if (!v.title){ t.focus(); return; }
   if (id) Object.assign(state.chapters.find(x=>x.id===id), v);
   else { id = uid(); state.chapters.push({id, ...v}); }
   if (pendingPhoto !== undefined) setPhoto(id, pendingPhoto);
@@ -518,28 +630,58 @@ function editPriority(id){
       <div><button class="btn ghost" onclick="closeSheet()">Cancel</button><button class="btn" onclick="savePriority('${id||""}')">Save</button></div></div>`);
 }
 function savePriority(id){
-  const v = {title:pT.value.trim(), why:pW.value.trim(), colour:pickedColour(),
-    queue: pQ.value.split("\n").map(s=>s.trim()).filter(Boolean)};
-  if(!v.title){ pT.focus(); return; }
+  const t = document.getElementById("pT");
+  const v = {title:t.value.trim(), why:document.getElementById("pW").value.trim(), colour:pickedColour(),
+    queue: document.getElementById("pQ").value.split("\n").map(s=>s.trim()).filter(Boolean)};
+  if (!v.title){ t.focus(); return; }
   if (id) Object.assign(state.priorities.find(x=>x.id===id), v); else state.priorities.push({id:uid(), ...v});
   closeSheet(); save();
 }
 function delPriority(id){ state.priorities = state.priorities.filter(x=>x.id!==id); closeSheet(); save(); }
 
-/* ============ PWA manifest (inline) ============ */
-(function(){
-  const icon = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='110' fill='#1f4a4d'/><circle cx='256' cy='256' r='150' fill='none' stroke='#f3eee4' stroke-width='34'/><circle cx='256' cy='256' r='62' fill='#e39a66'/></svg>`);
-  const m = {name:"Big Picture", short_name:"Big Picture", start_url:location.pathname, display:"standalone",
-    background_color:"#f3eee4", theme_color:"#16282a", icons:[{src:icon,sizes:"512x512",type:"image/svg+xml",purpose:"any"}]};
-  document.getElementById("manifest").href = URL.createObjectURL(new Blob([JSON.stringify(m)],{type:"application/manifest+json"}));
-  const l = document.createElement("link"); l.rel="apple-touch-icon"; l.href=icon; document.head.appendChild(l);
-})();
+/* ============ Import / export ============ */
+let pendingImport = null;
+document.getElementById("importIn").addEventListener("change", async e=>{
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  let data;
+  try{ data = normalise(JSON.parse(await f.text())); }catch(err){ toast("That file isn't a Big Picture plan."); return; }
+  if (!hasContent(data)){ toast("That file has nothing in it."); return; }
+  pendingImport = data;
+  if (!hasContent(state)) return applyImport();
+  openSheet(`<h2 style="margin-bottom:8px">Replace your plan?</h2>
+    <p class="sub">This swaps everything here for the ${data.chapters.length} chapters and ${data.priorities.length} priorities in the file. Photos stay.</p>
+    <div class="acts"><span></span><div><button class="btn ghost" onclick="closeSheet()">Cancel</button><button class="btn" onclick="applyImport()">Replace</button></div></div>`);
+});
+function applyImport(){
+  if (!pendingImport) return;
+  state = pendingImport; pendingImport = null;
+  closeSheet(); save(); toast("Plan imported.");
+}
+function exportPlan(){
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `bigpicture-backup-v${VERSION}-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
 
-/* ============ Boot ============ */
-loadPhotosLocal();
+/* ============ Boot (after everything above is defined) ============ */
 render();
-try{ const t = localStorage.getItem("bigpicture.tab"); if (t) go(t); }catch(e){}
-initFirebase();
+{ const t = lsGet(LS_TAB); if (t && document.getElementById("s-"+t)) go(t); }
+syncStatus();
+syncStart();
+if ("serviceWorker" in navigator && /github\.io$/.test(location.hostname)){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
 </script>
+
+<!-- Install button: Chrome's own ⋮ menu install is unreliable on Ben's Pixel; this route works. -->
+<button id="installBtn" type="button" hidden style="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:9999;padding:10px 18px;border:0;border-radius:999px;background:#16282a;color:#ffffff;font:600 14px/1 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)">Install app</button>
+<script>(function(){var p=null,b=document.getElementById('installBtn');
+if(matchMedia('(display-mode: standalone)').matches)return;
+addEventListener('beforeinstallprompt',function(e){e.preventDefault();p=e;b.hidden=false;});
+b.addEventListener('click',function(){if(!p)return;p.prompt();p.userChoice.finally(function(){p=null;b.hidden=true;});});
+addEventListener('appinstalled',function(){b.hidden=true;});})();</script>
 </body>
 </html>
