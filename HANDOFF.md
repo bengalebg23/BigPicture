@@ -1,7 +1,7 @@
 # Big Picture — HANDOFF
 
 A place to step back from the day-to-day: the year in chapters, three or four priorities with one small step each, and a look back at what's moved.
-Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.4.0**
+Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.4.1**
 
 ## Architecture
 - Single-file PWA at the repo root: `index.html` + `sw.js` + `manifest.json` (no `id`) + `icon-192.png` / `icon-512.png`. No build step.
@@ -53,7 +53,6 @@ Google Calendar event "Big Picture: 20 minute look", Sundays and Wednesdays 8:30
 - Never rebuild a form while the person is typing in it: the ⋯ menu's status re-render wiped the sign-in form (typed email and error vanished). syncStatus now leaves the signed-out form alone.
 
 ## Open threads
-- Google Calendar: fill in `GOOGLE_CLIENT_ID` once Ben has created the OAuth client.
 - Deleting a moment doesn't delete its calendar event (deliberate for now).
 - Confirm the rules from `database.rules.json` are published in the console.
 - Add the live link to the calendar reminder and a tile on Home Dashboard.
