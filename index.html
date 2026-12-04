@@ -165,6 +165,7 @@ nav button.active{color:var(--accent)}
 .menu-sec:first-of-type{border-top:none;padding-top:4px}
 .sync-line{display:flex;gap:8px;align-items:center;margin:4px 0}
 .err-txt{color:var(--err);font-size:13px;margin:4px 0}
+.ver-tag{margin-left:8px;font-size:11px;opacity:.6;font-variant-numeric:tabular-nums}
 .ver{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
 .toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.2);opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
@@ -234,7 +235,7 @@ nav button.active{color:var(--accent)}
 
 <script>
 /* ============ Version ============ */
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 
 /* ============ Firebase (Realtime Database, europe-west1) ============
    Sync stays off until apiKey and appId are filled in.
@@ -464,7 +465,7 @@ const byDate = (a,b) => {
 
 /* ============ Render ============ */
 function render(){
-  document.getElementById("today").textContent = new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
+  document.getElementById("today").innerHTML = esc(new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})) + `<span class="ver-tag">v${VERSION}</span>`;
   renderWelcome(); renderRibbon(); renderNext(); renderStrip(); renderPeek(); renderFocus(); renderBack();
 }
 function renderWelcome(){
