@@ -27,7 +27,7 @@ Colours: teal, lake, terracotta, forest, plum, gold, rose, slate.
 ## Cloud sync
 - Firebase project `bigpicture-90857`, Realtime Database europe-west1, modular SDK 10.12.0 loaded from gstatic.
 - Web config is in `FB_CONFIG` (v0.2.1).
-- Sign-in required (email/password user made in the Firebase console). `database.rules.json` allows only Ben's UID on `bigpicture/` (replace `BEN_UID`, paste into Console → Realtime Database → Rules).
+- Sign-in required (email/password user made in the Firebase console). `database.rules.json` allows only Ben's UID on `bigpicture/` (Ben's UID is in the file; paste it into Console → Realtime Database → Rules).
 - Layout: `bigpicture/data` (whole plan), `bigpicture/photos/<chapterId>` ({data: JPEG data URL, max 900px}), `bigpicture/backups/<YYYY-MM-DD>` (once a day on first load).
 - Launch: read the cloud first. Empty cloud → upload this phone's plan if it has one. Otherwise the cloud wins, unless this phone has offline edits (`bp-dirty`) newer than the cloud copy. A cleared phone never overwrites the cloud.
 - Whole-plan last-write-wins on `updated`. Fine for one person; would need per-item merging if Emily used it too.
@@ -45,5 +45,5 @@ Google Calendar event "Big Picture: 20 minute look", Sundays and Wednesdays 8:30
 
 ## Open threads
 - Google Calendar: read Family + own calendar weekly and refresh chapters/moments; write new moments back to the calendar.
-- Create Ben's login (Email/Password), put his UID in `database.rules.json` and publish the rules.
+- Confirm the rules from `database.rules.json` are published in the console.
 - Add the live link to the calendar reminder and a tile on Home Dashboard.

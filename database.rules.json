@@ -3,8 +3,8 @@
     ".read": false,
     ".write": false,
     "bigpicture": {
-      ".read": "auth != null && auth.uid === 'BEN_UID'",
-      ".write": "auth != null && auth.uid === 'BEN_UID'"
+      ".read": "auth != null && auth.uid === 'pl5cKsXVzFQqr51F8WQLwmVQYY33'",
+      ".write": "auth != null && auth.uid === 'pl5cKsXVzFQqr51F8WQLwmVQYY33'"
     }
   }
 }
