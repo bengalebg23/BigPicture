@@ -1,7 +1,7 @@
 # Big Picture — HANDOFF
 
 A place to step back from the day-to-day: the year in chapters, three or four priorities with one small step each, and a look back at what's moved.
-Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.2.1**
+Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.2.2**
 
 ## Architecture
 - Single-file PWA at the repo root: `index.html` + `sw.js` + `manifest.json` (no `id`) + `icon-192.png` / `icon-512.png`. No build step.
@@ -28,6 +28,7 @@ Colours: teal, lake, terracotta, forest, plum, gold, rose, slate.
 - Layout: `bigpicture/data` (whole plan), `bigpicture/photos/<chapterId>` ({data: JPEG data URL, max 900px}), `bigpicture/backups/<YYYY-MM-DD>` (once a day on first load).
 - Launch: read the cloud first. Empty cloud → upload this phone's plan if it has one. Otherwise the cloud wins, unless this phone has offline edits (`bp-dirty`) newer than the cloud copy. A cleared phone never overwrites the cloud.
 - Whole-plan last-write-wins on `updated`. Fine for one person; would need per-item merging if Emily used it too.
+- ⋯ menu shows the signed-in User ID with a Copy button (for the rules).
 - Errors show as a toast and in the menu with Retry. Status dot on the ⋯ button (green synced, amber busy/offline, red problem, hollow signed out).
 
 ## Reminders

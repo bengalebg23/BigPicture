@@ -211,7 +211,7 @@ nav button.active{color:var(--accent)}
 
 <script>
 /* ============ Version ============ */
-const VERSION = '0.2.1';
+const VERSION = '0.2.2';
 
 /* ============ Firebase (Realtime Database, europe-west1) ============
    Sync stays off until apiKey and appId are filled in.
@@ -374,6 +374,8 @@ function syncBoxInner(){
   return `<span class="legend">Cloud sync</span>
     <p class="sync-line"><span class="sync-dot ${s.cls}"></span>${esc(s.txt)}</p>
     <p class="sub" style="margin:0">Signed in as ${esc(sync.user.email||"")}.</p>
+    <p class="sub" style="margin:4px 0 0;word-break:break-all">User ID: <b>${esc(sync.user.uid)}</b>
+      <button class="link" style="font-size:13px" onclick="navigator.clipboard.writeText('${esc(sync.user.uid)}').then(()=>toast('User ID copied.'),()=>toast('Couldn\\'t copy: press and hold the ID instead.'))">Copy</button></p>
     <div class="btn-row">${sync.error?`<button class="btn line" onclick="sync.error='';syncPush();syncStatus()">Retry</button>`:""}
     <button class="btn line" onclick="syncSignOut()">Sign out</button></div>`;
 }
