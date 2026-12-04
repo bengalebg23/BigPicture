@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16282a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Big Picture">
+<title>Big Picture</title>
+<link rel="manifest" id="manifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f3eee4; --card:#fffdf8; --ink:#1b2324; --muted:#6c7374; --line:#e3dbcb;
+  --accent:#1f4a4d; --accent-ink:#fff; --soft:#e2ebe8; --warm:#c8743f;
+  --radius:20px; --nav-h:64px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#111718; --card:#1a2223; --ink:#eceae4; --muted:#98a1a1; --line:#2a3334;
+    --accent:#8cc4b9; --accent-ink:#0f1516; --soft:#22302f; --warm:#e39a66; }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+button{font:inherit;color:inherit}
+.app{max-width:760px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 0 calc(var(--nav-h) + 24px + env(safe-area-inset-bottom))}
+.pad{padding:0 16px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}
+h1{font-family:Fraunces,serif;font-weight:700;font-size:32px;line-height:1.1;margin:0;letter-spacing:-.015em}
+h2{font-family:Fraunces,serif;font-weight:600;font-size:21px;margin:0}
+.sub{color:var(--muted);font-size:13px}
+.sync{font-size:12px;color:var(--muted);white-space:nowrap;display:flex;align-items:center;gap:6px}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.5}
+.sync.on i{background:#4caf7d;opacity:1}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;margin:22px 0 10px;gap:8px}
+.link{border:none;background:none;color:var(--accent);font-weight:600;cursor:pointer;padding:4px 0;font-size:14px}
+.empty{color:var(--muted);font-size:14px;padding:8px 0}
+
+/* ---- Month ribbon ---- */
+.ribbon{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin-top:4px}
+.rm{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;border:none;background:none;padding:4px 0}
+.rm .bar{width:100%;height:30px;border-radius:8px;background:var(--line);display:flex;flex-direction:column-reverse;overflow:hidden;gap:2px;padding:2px}
+.rm .bar span{display:block;height:6px;border-radius:3px;flex:none}
+.rm .ml{font-size:11px;color:var(--muted);font-weight:500}
+.rm.now .ml{color:var(--ink);font-weight:700}
+.rm.now .bar{outline:2px solid var(--accent);outline-offset:1px}
+
+/* ---- Chapter cards ---- */
+.strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 16px 8px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.cc{flex:none;width:min(72vw,260px);aspect-ratio:3/4;border-radius:var(--radius);position:relative;overflow:hidden;scroll-snap-align:start;cursor:pointer;color:#fff;
+  background-size:cover;background-position:center;box-shadow:0 6px 20px rgba(0,0,0,.12);border:none;text-align:left;padding:0}
+.cc .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05) 30%,rgba(0,0,0,.65))}
+.cc .top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+.pill{background:rgba(255,255,255,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.cc .bot{position:absolute;left:14px;right:14px;bottom:14px}
+.cc .count{font-family:Fraunces,serif;font-size:30px;font-weight:700;line-height:1}
+.cc .count small{font-family:Inter,sans-serif;font-size:13px;font-weight:500;opacity:.85;margin-left:4px}
+.cc .t{font-family:Fraunces,serif;font-size:19px;font-weight:600;line-height:1.2;margin-top:8px}
+.cc .n{font-size:13px;opacity:.85;margin-top:2px}
+.cc.add{background:var(--card);color:var(--muted);border:2px dashed var(--line);box-shadow:none;display:flex;align-items:center;justify-content:center;font-weight:600}
+.cc.small{width:calc(50% - 6px);aspect-ratio:1}
+.cc.small .t{font-size:16px}
+.grid{display:flex;flex-wrap:wrap;gap:12px}
+
+/* ---- Peek on year screen ---- */
+.peek{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:4px 14px}
+.peek-row{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.peek-row:first-child{border-top:none}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.peek-row .pt{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.peek-row .ps{font-weight:500}
+
+/* ---- Focus cards ---- */
+.fc{border-radius:var(--radius);padding:18px;margin-bottom:14px;color:#fff;position:relative;overflow:hidden}
+.fc .ft{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;opacity:.8;display:flex;justify-content:space-between;gap:8px}
+.fc .fw{font-size:13px;opacity:.8;margin-top:2px}
+.fc .step{display:flex;gap:12px;align-items:flex-start;margin-top:14px}
+.fc .tick{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:none;flex:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .15s}
+.fc .tick:active{transform:scale(.9)}
+.fc .tick svg{opacity:0;transition:opacity .2s}
+.fc.popped .tick{background:#fff}
+.fc.popped .tick svg{opacity:1}
+.fc .st{font-family:Fraunces,serif;font-size:21px;font-weight:600;line-height:1.25;flex:1;padding-top:2px}
+.fc .next{margin-top:14px;display:flex;gap:8px}
+.fc .next input{flex:1;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:12px;padding:10px 12px;font:inherit}
+.fc .next input::placeholder{color:rgba(255,255,255,.75)}
+.fc .next button{background:#fff;color:#1b2324;border:none;border-radius:12px;padding:0 14px;font-weight:700;cursor:pointer}
+.fc .meta{margin-top:12px;font-size:12px;opacity:.75;display:flex;justify-content:space-between}
+.fc .edit{border:none;background:none;color:#fff;opacity:.8;cursor:pointer;font-size:12px;font-weight:600;padding:0}
+.burst{position:absolute;pointer-events:none;width:8px;height:8px;border-radius:50%;background:#fff;animation:burst .6s ease-out forwards}
+@keyframes burst{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+
+/* ---- Look back ---- */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.stat b{display:block;font-family:Fraunces,serif;font-size:28px;line-height:1.1}
+.stat span{font-size:12px;color:var(--muted)}
+.donem h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 6px}
+.di{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line)}
+.di:first-of-type{border-top:none}
+.di .dt{flex:1}
+.di .dd{font-size:12px;color:var(--muted);white-space:nowrap}
+
+/* ---- Nav ---- */
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav .in{display:flex;width:100%;max-width:520px}
+nav button{flex:1;height:var(--nav-h);border:none;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
+nav button svg{width:22px;height:22px}
+nav button.active{color:var(--accent)}
+.screen{display:none}
+.screen.active{display:block;animation:fade .2s}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+
+/* ---- Sheet ---- */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.sheet-bg.open{display:flex}
+.sheet{background:var(--card);width:100%;max-width:520px;max-height:90vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:600px){.sheet-bg{align-items:center}.sheet{border-radius:22px}}
+.f{margin-bottom:12px}
+.f label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px;font-weight:500}
+.f input[type=text],.f input[type=month],.f input[type=number],.f textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.row2{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.sw{width:34px;height:34px;border-radius:50%;border:3px solid transparent;cursor:pointer}
+.sw.on{border-color:var(--ink)}
+.check{display:flex;gap:8px;align-items:center;font-size:14px}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.photo-prev{width:100%;aspect-ratio:16/9;border-radius:14px;background:var(--bg) center/cover;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;cursor:pointer}
+.acts{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:8px}
+.btn{background:var(--accent);color:var(--accent-ink);border:none;border-radius:12px;padding:11px 18px;font-weight:700;cursor:pointer}
+.btn.ghost{background:none;color:var(--ink);font-weight:600}
+.btn.danger{background:none;color:var(--warm);font-weight:600;padding-left:0}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== YEAR ===== -->
+  <section class="screen active" id="s-year">
+    <div class="pad">
+      <header>
+        <div><div class="sub" id="today"></div><h1>The year ahead</h1></div>
+        <div class="sync" id="sync"><i></i><span>Local</span></div>
+      </header>
+      <div class="ribbon" id="ribbon"></div>
+    </div>
+    <div class="pad sec-h"><h2>Coming up</h2><button class="link" onclick="editChapter()">+ Chapter</button></div>
+    <div class="strip" id="strip"></div>
+    <div class="pad">
+      <div class="sec-h"><h2>Next small steps</h2><button class="link" onclick="go('focus')">Focus →</button></div>
+      <div class="peek" id="peek"></div>
+    </div>
+  </section>
+
+  <!-- ===== FOCUS ===== -->
+  <section class="screen" id="s-focus">
+    <div class="pad">
+      <header>
+        <div><div class="sub">One step each. Nothing else.</div><h1>Focus</h1></div>
+        <button class="link" onclick="editPriority()">+ Priority</button>
+      </header>
+      <div id="focus"></div>
+    </div>
+  </section>
+
+  <!-- ===== LOOK BACK ===== -->
+  <section class="screen" id="s-back">
+    <div class="pad">
+      <header>
+        <div><div class="sub">Proof it's moving</div><h1>Look back</h1></div>
+      </header>
+      <div class="stats" id="stats"></div>
+      <div class="sec-h"><h2>Chapters lived</h2></div>
+      <div class="grid" id="pastGrid"></div>
+      <div class="sec-h"><h2>Steps done</h2></div>
+      <div class="donem" id="doneList"></div>
+    </div>
+  </section>
+</div>
+
+<nav><div class="in">
+  <button data-s="year" class="active" onclick="go('year')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Year</button>
+  <button data-s="focus" onclick="go('focus')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>Focus</button>
+  <button data-s="back" onclick="go('back')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5M12 7v5l3 2"/></svg>Look back</button>
+</div></nav>
+
+<div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet"></div></div>
+<input type="file" id="photoIn" accept="image/*" hidden>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ============ CONFIG: paste your Firebase web config ============ */
+const FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
+const COLL = "bigpicture";          // main doc: bigpicture/main
+const PHOTO_COLL = "bigpicture_photos"; // one doc per chapter photo
+const LS = "bigpicture.v2", LS_PH = "bigpicture.photos.";
+
+/* ============ Palette ============ */
+const COLOURS = {
+  teal:["#1f4a4d","#2f6b67"], lake:["#2b5a87","#4a86b4"], terracotta:["#a5502a","#d07a45"],
+  forest:["#2f5a3a","#4f8a5a"], plum:["#5b3a6b","#8a5a9b"], gold:["#9a6b16","#c99a3a"],
+  rose:["#9b3d52","#c9677b"], slate:["#3c4650","#5d6b78"]
+};
+const grad = c => { const p = COLOURS[c]||COLOURS.teal; return `linear-gradient(150deg,${p[0]},${p[1]})`; };
+
+/* ============ Seed ============ */
+const uid = () => Math.random().toString(36).slice(2,10);
+const SEED = () => ({
+  chapters: [
+    {id:uid(),month:"2026-12",day:10,title:"TQC interview",note:"Nottingham",colour:"slate",maybe:false},
+    {id:uid(),month:"2026-12",day:25,title:"Christmas",note:"",colour:"rose",maybe:false},
+    {id:uid(),month:"2027-01",day:null,title:"The January lull",note:"Quiet stretch: plan the year",colour:"slate",maybe:false},
+    {id:uid(),month:"2027-06",day:null,title:"Summer holiday",note:"",colour:"gold",maybe:false},
+    {id:uid(),month:"2027-09",day:null,title:"Vivian moves up",note:"Nursery move · preschool search",colour:"forest",maybe:false},
+    {id:uid(),month:"2027-09",day:null,title:"Reuben starts Year 3",note:"",colour:"plum",maybe:false},
+    {id:uid(),month:"2027-10",day:null,title:"Lake Garda",note:"Ten years with Emily",colour:"lake",maybe:false},
+    {id:uid(),month:"2027-12",day:null,title:"Lapland",note:"Thinking about it",colour:"teal",maybe:true}
+  ],
+  priorities: [
+    {id:uid(),title:"Work direction",why:"Stay through the restructure, or move",colour:"teal",
+      queue:["Write down what my ideal restructured MIRA role looks like","Find out more about the Camlock role"]},
+    {id:uid(),title:"Vivian's preschool",why:"Ready for September",colour:"forest",
+      queue:["Check when preschool applications open","Shortlist two or three preschools"]},
+    {id:uid(),title:"Lake Garda",why:"October · ten year anniversary",colour:"lake",
+      queue:["Pick the dates","Book whichever's harder to get: flights or hotel"]},
+    {id:uid(),title:"Calmer rhythm",why:"Out of the hour-by-hour",colour:"terracotta",
+      queue:["Block a weekly 20 minutes to open this app","After a big deadline, first hour on big picture, not the inbox"]}
+  ],
+  done: [],
+  updated: 0
+});
+
+/* ============ State ============ */
+let state = load() || SEED();
+let photos = {};           // chapterId -> dataURL
+let docRef = null, photoColl = null, lastPush = 0;
+
+function load(){ try{ return JSON.parse(localStorage.getItem(LS)); }catch(e){ return null; } }
+function saveLocal(){ try{ localStorage.setItem(LS, JSON.stringify(state)); }catch(e){} }
+function loadPhotosLocal(){
+  for (const c of state.chapters){ try{ const p = localStorage.getItem(LS_PH+c.id); if(p) photos[c.id]=p; }catch(e){} }
+}
+function save(){
+  state.updated = Date.now(); lastPush = state.updated;
+  saveLocal(); render();
+  if (docRef) docRef.set(state).catch(()=>setSync(false,"Sync error"));
+}
+function setSync(on,label){ const s=document.getElementById("sync"); s.className="sync"+(on?" on":""); s.querySelector("span").textContent=label; }
+
+function initFirebase(){
+  if (!FIREBASE_CONFIG.projectId || typeof firebase==="undefined") return;
+  try{
+    firebase.initializeApp(FIREBASE_CONFIG);
+    const db = firebase.firestore();
+    db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+    docRef = db.collection(COLL).doc("main");
+    photoColl = db.collection(PHOTO_COLL);
+    docRef.onSnapshot(snap=>{
+      setSync(!snap.metadata.fromCache, snap.metadata.fromCache?"Offline":"Synced");
+      if (!snap.exists){ docRef.set(state); return; }
+      const r = snap.data();
+      if ((r.updated||0) > (state.updated||0)){ state = r; saveLocal(); render(); }
+      else if ((state.updated||0) > (r.updated||0)){ docRef.set(state); }
+    }, ()=>setSync(false,"Offline"));
+    photoColl.onSnapshot(qs=>{
+      qs.docChanges().forEach(ch=>{
+        if (ch.type==="removed"){ delete photos[ch.doc.id]; try{localStorage.removeItem(LS_PH+ch.doc.id);}catch(e){} }
+        else { photos[ch.doc.id]=ch.doc.data().data; try{localStorage.setItem(LS_PH+ch.doc.id, ch.doc.data().data);}catch(e){} }
+      });
+      render();
+    }, ()=>{});
+  }catch(e){ setSync(false,"Sync error"); }
+}
+
+/* ============ Dates ============ */
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today0 = () => { const d=new Date(); d.setHours(0,0,0,0); return d; };
+function chStart(c){ const [y,m]=c.month.split("-").map(Number); return new Date(y,m-1,c.day||1); }
+function chEnd(c){ const [y,m]=c.month.split("-").map(Number); return c.day? new Date(y,m-1,c.day) : new Date(y,m,0); }
+const isPast = c => chEnd(c) < today0();
+function whenLabel(c){
+  const d = chStart(c);
+  return c.day ? d.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})
+               : d.toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+}
+function countdown(c){
+  const t = today0(), s = chStart(c);
+  const days = Math.round((s - t)/864e5);
+  if (days <= 0) return {n:"Now", u:""};
+  if (days === 1) return {n:"1", u:"day"};
+  if (days <= 21) return {n:String(days), u:"days"};
+  if (days <= 70) return {n:String(Math.round(days/7)), u:"weeks"};
+  const months = (s.getFullYear()-t.getFullYear())*12 + s.getMonth()-t.getMonth();
+  return {n:String(months), u: months===1?"month":"months"};
+}
+const byDate = (a,b) => chStart(a)-chStart(b);
+
+/* ============ Render ============ */
+function render(){
+  document.getElementById("today").textContent = new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
+  renderRibbon(); renderStrip(); renderPeek(); renderFocus(); renderBack();
+}
+
+function cardBg(c){
+  return photos[c.id] ? `background-image:url('${photos[c.id]}')` : `background:${grad(c.colour)}`;
+}
+function chapterCard(c, small){
+  const cd = countdown(c), past = isPast(c);
+  return `<button class="cc ${small?"small":""}" style="${cardBg(c)}" onclick="editChapter('${c.id}')" id="cc-${c.id}">
+    <div class="shade"></div>
+    <div class="top"><span class="pill">${esc(whenLabel(c))}</span>${c.maybe?`<span class="pill">maybe</span>`:""}</div>
+    <div class="bot">
+      ${past?"":`<div class="count">${cd.n}<small>${cd.u?(cd.n==="Now"?"":cd.u+" to go"):""}</small></div>`}
+      <div class="t">${esc(c.title)}</div>
+      ${c.note?`<div class="n">${esc(c.note)}</div>`:""}
+    </div></button>`;
+}
+
+function renderRibbon(){
+  const t = new Date(); const out = [];
+  for (let i=0;i<12;i++){
+    const d = new Date(t.getFullYear(), t.getMonth()+i, 1);
+    const key = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+    const chs = state.chapters.filter(c=>c.month===key);
+    const lbl = d.toLocaleDateString("en-GB",{month:"short"}).slice(0,1) + (d.getMonth()===0&&i>0?"'"+String(d.getFullYear()).slice(2):"");
+    out.push(`<button class="rm ${i===0?"now":""}" onclick="jumpTo('${key}')" title="${d.toLocaleDateString("en-GB",{month:"long",year:"numeric"})}">
+      <div class="bar">${chs.slice(0,4).map(c=>`<span style="background:${COLOURS[c.colour]?.[1]||"#888"}"></span>`).join("")}</div>
+      <div class="ml">${lbl}</div></button>`);
+  }
+  document.getElementById("ribbon").innerHTML = out.join("");
+}
+function jumpTo(key){
+  const c = state.chapters.filter(c=>c.month===key && !isPast(c)).sort(byDate)[0];
+  if (!c){ editChapter(null, key); return; }
+  document.getElementById("cc-"+c.id)?.scrollIntoView({behavior:"smooth",inline:"start",block:"nearest"});
+}
+
+function renderStrip(){
+  const up = state.chapters.filter(c=>!isPast(c)).sort(byDate);
+  document.getElementById("strip").innerHTML = up.map(c=>chapterCard(c)).join("") +
+    `<button class="cc add" onclick="editChapter()">+ Add a chapter</button>`;
+}
+
+function renderPeek(){
+  const el = document.getElementById("peek");
+  if (!state.priorities.length){ el.innerHTML = `<div class="empty">No priorities yet.</div>`; return; }
+  el.innerHTML = state.priorities.map(p=>`<div class="peek-row" onclick="go('focus')">
+      <span class="dot" style="background:${COLOURS[p.colour]?.[1]}"></span>
+      <div><div class="pt">${esc(p.title)}</div><div class="ps">${p.queue[0]?esc(p.queue[0]):`<span class="sub">Needs a next step</span>`}</div></div>
+    </div>`).join("");
+}
+
+function renderFocus(){
+  const el = document.getElementById("focus");
+  if (!state.priorities.length){ el.innerHTML = `<div class="empty">Add the three or four things that genuinely matter.</div>`; return; }
+  el.innerHTML = state.priorities.map(p=>{
+    const doneN = state.done.filter(d=>d.pid===p.id).length;
+    const step = p.queue[0];
+    return `<div class="fc" id="fc-${p.id}" style="background:${grad(p.colour)}">
+      <div class="ft"><span>${esc(p.title)}</span><button class="edit" onclick="editPriority('${p.id}')">Edit</button></div>
+      ${p.why?`<div class="fw">${esc(p.why)}</div>`:""}
+      ${step ? `<div class="step">
+          <button class="tick" aria-label="Done" onclick="tick('${p.id}')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1b2324" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></button>
+          <div class="st">${esc(step)}</div></div>` : ""}
+      ${!step ? `<div class="next"><input type="text" placeholder="What's the next small step?" onkeydown="if(event.key==='Enter')addStep('${p.id}',this)"><button onclick="addStep('${p.id}',this.previousElementSibling)">Add</button></div>` : ""}
+      <div class="meta"><span>${doneN} done${p.queue.length>1?` · ${p.queue.length-1} lined up`:""}</span></div>
+    </div>`;
+  }).join("");
+}
+
+function renderBack(){
+  const t = today0();
+  const d30 = state.done.filter(d=>t - d.date < 30*864e5).length;
+  const d60 = state.done.filter(d=>t - d.date < 61*864e5).length;
+  const lived = state.chapters.filter(isPast).length;
+  document.getElementById("stats").innerHTML =
+    `<div class="stat"><b>${d30}</b><span>steps, last 30 days</span></div>
+     <div class="stat"><b>${d60}</b><span>steps, last 2 months</span></div>
+     <div class="stat"><b>${lived}</b><span>chapters lived</span></div>`;
+  const past = state.chapters.filter(isPast).sort((a,b)=>byDate(b,a));
+  document.getElementById("pastGrid").innerHTML = past.length ? past.map(c=>chapterCard(c,true)).join("")
+    : `<div class="empty">Chapters move here once they've happened. Add a photo to each one.</div>`;
+  // Done grouped by month
+  const groups = {};
+  for (const d of [...state.done].sort((a,b)=>b.date-a.date)){
+    const k = new Date(d.date).toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+    (groups[k] ||= []).push(d);
+  }
+  const keys = Object.keys(groups);
+  document.getElementById("doneList").innerHTML = keys.length ? keys.map(k=>`<h3>${k}</h3>${groups[k].map(d=>{
+      const p = state.priorities.find(p=>p.id===d.pid);
+      return `<div class="di"><span class="dot" style="margin-top:7px;background:${COLOURS[p?.colour||d.colour]?.[1]||"#888"}"></span>
+        <div class="dt">${esc(d.text)}<div class="sub">${esc(p?.title||d.ptitle||"")}</div></div>
+        <span class="dd">${new Date(d.date).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}</span></div>`;
+    }).join("")}`).join("")
+    : `<div class="empty">Tick off a step in Focus and it lands here.</div>`;
+}
+
+/* ============ Actions ============ */
+function go(s){
+  document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active", x.id==="s-"+s));
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active", b.dataset.s===s));
+  window.scrollTo(0,0);
+  try{ localStorage.setItem("bigpicture.tab", s); }catch(e){}
+}
+
+function tick(pid){
+  const p = state.priorities.find(x=>x.id===pid); if(!p||!p.queue.length) return;
+  const card = document.getElementById("fc-"+pid);
+  card.classList.add("popped");
+  const btn = card.querySelector(".tick"), r = btn.getBoundingClientRect(), cr = card.getBoundingClientRect();
+  for (let i=0;i<12;i++){
+    const b = document.createElement("span"); b.className="burst";
+    const a = (i/12)*Math.PI*2, dist = 30+Math.random()*25;
+    b.style.left = (r.left-cr.left+r.width/2-4)+"px"; b.style.top = (r.top-cr.top+r.height/2-4)+"px";
+    b.style.setProperty("--dx", Math.cos(a)*dist+"px"); b.style.setProperty("--dy", Math.sin(a)*dist+"px");
+    card.appendChild(b);
+  }
+  if (navigator.vibrate) navigator.vibrate(15);
+  setTimeout(()=>{
+    const text = p.queue.shift();
+    state.done.push({id:uid(), pid, ptitle:p.title, colour:p.colour, text, date:Date.now()});
+    save();
+    const inp = document.querySelector(`#fc-${pid} .next input`); if (inp) inp.focus();
+  }, 550);
+}
+function addStep(pid, input){
+  const t = input.value.trim(); if(!t) return;
+  state.priorities.find(x=>x.id===pid).queue.push(t); save();
+}
+
+/* ============ Sheets ============ */
+const sheetBg = document.getElementById("sheetBg"), sheet = document.getElementById("sheet");
+function openSheet(html){ sheet.innerHTML = html; sheetBg.classList.add("open"); }
+function closeSheet(){ sheetBg.classList.remove("open"); pendingPhoto = undefined; }
+sheetBg.addEventListener("click", e=>{ if(e.target===sheetBg) closeSheet(); });
+function swatches(sel){
+  return `<div class="swatches">${Object.keys(COLOURS).map(k=>`<button type="button" class="sw ${k===sel?"on":""}" data-c="${k}" style="background:${grad(k)}" onclick="this.parentNode.querySelectorAll('.sw').forEach(s=>s.classList.remove('on'));this.classList.add('on')"></button>`).join("")}</div>`;
+}
+const pickedColour = () => sheet.querySelector(".sw.on")?.dataset.c || "teal";
+
+let pendingPhoto; // undefined = unchanged, null = remove, string = new
+function editChapter(id, month){
+  pendingPhoto = undefined;
+  const c = id ? state.chapters.find(x=>x.id===id)
+    : {month: month || new Date().toISOString().slice(0,7), day:null, title:"", note:"", colour:"teal", maybe:false};
+  const ph = id && photos[id];
+  openSheet(`<h2 style="margin-bottom:14px">${id?"Edit":"New"} chapter</h2>
+    <div class="f"><label>What</label><input type="text" id="cT" value="${esc(c.title)}" placeholder="e.g. Lake Garda"></div>
+    <div class="row2">
+      <div class="f"><label>Month</label><input type="month" id="cM" value="${c.month}"></div>
+      <div class="f"><label>Day (optional)</label><input type="number" id="cD" min="1" max="31" value="${c.day||""}"></div>
+    </div>
+    <div class="f"><label>Note</label><input type="text" id="cN" value="${esc(c.note)}"></div>
+    <div class="f"><label>Photo</label><div class="photo-prev" id="phPrev" style="${ph?`background-image:url('${ph}')`:""}" onclick="document.getElementById('photoIn').click()">${ph?"":"Tap to add a photo"}</div>
+      ${ph?`<button class="btn danger" style="margin-top:6px" onclick="pendingPhoto=null;const p=document.getElementById('phPrev');p.style.backgroundImage='';p.textContent='Photo removed'">Remove photo</button>`:""}</div>
+    <div class="f"><label>Colour (when there's no photo)</label>${swatches(c.colour)}</div>
+    <div class="f check"><input type="checkbox" id="cY" ${c.maybe?"checked":""}><label for="cY" style="margin:0;color:var(--ink)">Still a maybe</label></div>
+    <div class="acts">${id?`<button class="btn danger" onclick="delChapter('${id}')">Delete</button>`:"<span></span>"}
+      <div><button class="btn ghost" onclick="closeSheet()">Cancel</button><button class="btn" onclick="saveChapter('${id||""}')">Save</button></div></div>`);
+  if (!id) setTimeout(()=>document.getElementById("cT").focus(), 50);
+}
+document.getElementById("photoIn").addEventListener("change", async e=>{
+  const f = e.target.files[0]; e.target.value=""; if(!f) return;
+  pendingPhoto = await shrink(f, 900, .72);
+  const p = document.getElementById("phPrev"); if(p){ p.style.backgroundImage=`url('${pendingPhoto}')`; p.textContent=""; }
+});
+function shrink(file, max, q){
+  return new Promise((res,rej)=>{
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = ()=>{ const s = Math.min(1, max/Math.max(img.width,img.height));
+      const cv = document.createElement("canvas"); cv.width=Math.round(img.width*s); cv.height=Math.round(img.height*s);
+      cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height); URL.revokeObjectURL(url); res(cv.toDataURL("image/jpeg",q)); };
+    img.onerror = rej; img.src = url;
+  });
+}
+function setPhoto(id, data){
+  if (data===null){ delete photos[id]; try{localStorage.removeItem(LS_PH+id);}catch(e){} if(photoColl) photoColl.doc(id).delete().catch(()=>{}); }
+  else { photos[id]=data; try{localStorage.setItem(LS_PH+id,data);}catch(e){} if(photoColl) photoColl.doc(id).set({data}).catch(()=>{}); }
+}
+function saveChapter(id){
+  const v = {title:cT.value.trim(), month:cM.value || new Date().toISOString().slice(0,7),
+    day: parseInt(cD.value)||null, note:cN.value.trim(), colour:pickedColour(), maybe:cY.checked};
+  if(!v.title){ cT.focus(); return; }
+  if (id) Object.assign(state.chapters.find(x=>x.id===id), v);
+  else { id = uid(); state.chapters.push({id, ...v}); }
+  if (pendingPhoto !== undefined) setPhoto(id, pendingPhoto);
+  closeSheet(); save();
+}
+function delChapter(id){
+  if (photos[id]) setPhoto(id, null);
+  state.chapters = state.chapters.filter(x=>x.id!==id); closeSheet(); save();
+}
+
+function editPriority(id){
+  const p = id ? state.priorities.find(x=>x.id===id) : {title:"", why:"", colour:"teal", queue:[]};
+  openSheet(`<h2 style="margin-bottom:14px">${id?"Edit":"New"} priority</h2>
+    <div class="f"><label>What matters</label><input type="text" id="pT" value="${esc(p.title)}"></div>
+    <div class="f"><label>Why, in a few words</label><input type="text" id="pW" value="${esc(p.why)}"></div>
+    <div class="f"><label>Steps lined up (one per line, top one shows first)</label><textarea id="pQ" rows="4">${esc(p.queue.join("\n"))}</textarea></div>
+    <div class="f"><label>Colour</label>${swatches(p.colour)}</div>
+    <div class="acts">${id?`<button class="btn danger" onclick="delPriority('${id}')">Finished with this</button>`:"<span></span>"}
+      <div><button class="btn ghost" onclick="closeSheet()">Cancel</button><button class="btn" onclick="savePriority('${id||""}')">Save</button></div></div>`);
+}
+function savePriority(id){
+  const v = {title:pT.value.trim(), why:pW.value.trim(), colour:pickedColour(),
+    queue: pQ.value.split("\n").map(s=>s.trim()).filter(Boolean)};
+  if(!v.title){ pT.focus(); return; }
+  if (id) Object.assign(state.priorities.find(x=>x.id===id), v); else state.priorities.push({id:uid(), ...v});
+  closeSheet(); save();
+}
+function delPriority(id){ state.priorities = state.priorities.filter(x=>x.id!==id); closeSheet(); save(); }
+
+/* ============ PWA manifest (inline) ============ */
+(function(){
+  const icon = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='110' fill='#1f4a4d'/><circle cx='256' cy='256' r='150' fill='none' stroke='#f3eee4' stroke-width='34'/><circle cx='256' cy='256' r='62' fill='#e39a66'/></svg>`);
+  const m = {name:"Big Picture", short_name:"Big Picture", start_url:location.pathname, display:"standalone",
+    background_color:"#f3eee4", theme_color:"#16282a", icons:[{src:icon,sizes:"512x512",type:"image/svg+xml",purpose:"any"}]};
+  document.getElementById("manifest").href = URL.createObjectURL(new Blob([JSON.stringify(m)],{type:"application/manifest+json"}));
+  const l = document.createElement("link"); l.rel="apple-touch-icon"; l.href=icon; document.head.appendChild(l);
+})();
+
+/* ============ Boot ============ */
+loadPhotosLocal();
+render();
+try{ const t = localStorage.getItem("bigpicture.tab"); if (t) go(t); }catch(e){}
+initFirebase();
+</script>
+</body>
+</html>
