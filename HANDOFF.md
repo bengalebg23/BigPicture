@@ -1,7 +1,7 @@
 # Big Picture — HANDOFF
 
 A place to step back from the day-to-day: the year in chapters, three or four priorities with one small step each, and a look back at what's moved.
-Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.2.0**
+Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.2.1**
 
 ## Architecture
 - Single-file PWA at the repo root: `index.html` + `sw.js` + `manifest.json` (no `id`) + `icon-192.png` / `icon-512.png`. No build step.
@@ -23,7 +23,7 @@ Colours: teal, lake, terracotta, forest, plum, gold, rose, slate.
 
 ## Cloud sync
 - Firebase project `bigpicture-90857`, Realtime Database europe-west1, modular SDK 10.12.0 loaded from gstatic.
-- Off until `apiKey` and `appId` are filled in `FB_CONFIG`.
+- Web config is in `FB_CONFIG` (v0.2.1).
 - Sign-in required (email/password user made in the Firebase console). `database.rules.json` allows only Ben's UID on `bigpicture/` (replace `BEN_UID`, paste into Console → Realtime Database → Rules).
 - Layout: `bigpicture/data` (whole plan), `bigpicture/photos/<chapterId>` ({data: JPEG data URL, max 900px}), `bigpicture/backups/<YYYY-MM-DD>` (once a day on first load).
 - Launch: read the cloud first. Empty cloud → upload this phone's plan if it has one. Otherwise the cloud wins, unless this phone has offline edits (`bp-dirty`) newer than the cloud copy. A cleared phone never overwrites the cloud.
@@ -34,5 +34,5 @@ Colours: teal, lake, terracotta, forest, plum, gold, rose, slate.
 Google Calendar event "Big Picture: 20 minute look", Sundays and Wednesdays 8:30pm, pop-up at start.
 
 ## Open threads
-- Fill in `apiKey`, `messagingSenderId`, `appId`; create Ben's login; put his UID in `database.rules.json` and publish the rules.
+- Create Ben's login (Email/Password), put his UID in `database.rules.json` and publish the rules.
 - Add the live link to the calendar reminder and a tile on Home Dashboard.
