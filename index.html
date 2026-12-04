@@ -71,6 +71,25 @@ h2{font-family:Fraunces,serif;font-weight:600;font-size:21px;margin:0}
 .cc.small{width:calc(50% - 6px);aspect-ratio:1}
 .cc.small .t{font-size:16px}
 .grid{display:flex;flex-wrap:wrap;gap:12px}
+.cc .nx{font-size:14px;font-weight:600;margin-top:4px;line-height:1.3}
+.cc .t{opacity:.95}
+.cc .later{font-size:12px;opacity:.85;margin-top:6px;line-height:1.5}
+.when-chip{font-size:12px;font-weight:600;color:var(--accent);background:var(--soft);padding:2px 9px;border-radius:999px;white-space:nowrap;flex:none}
+[hidden]{display:none!important}
+/* chapter view */
+.ch-head{position:relative;border-radius:16px;overflow:hidden;color:#fff;background-size:cover;background-position:center;margin:-2px 0 12px;min-height:120px;display:flex;align-items:flex-end}
+.ch-head .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.6))}
+.chh-in{position:relative;padding:14px}
+.chh-in h2{margin-top:6px;color:#fff}
+.chh-in .n{font-size:13px;opacity:.85}
+.mo{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.mo:first-of-type{border-top:none}
+.mo.past{opacity:.55}
+.md{width:44px;flex:none;text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px 0;line-height:1.1}
+.md b{display:block;font-family:Fraunces,serif;font-size:19px}
+.md span{font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:600}
+.mt{font-weight:600}
+.f input[type=date],.f input[type=time]{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px}
 
 /* ---- Peek on year screen ---- */
 .peek{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:4px 14px}
@@ -164,7 +183,11 @@ nav button.active{color:var(--accent)}
       <div class="ribbon" id="ribbon"></div>
       <div id="welcome"></div>
     </div>
-    <div class="pad sec-h"><h2>Coming up</h2><button class="link" onclick="editChapter()">+ Chapter</button></div>
+    <div class="pad" id="nextUp" hidden>
+      <div class="sec-h"><h2>Next two weeks</h2></div>
+      <div class="peek" id="nextList"></div>
+    </div>
+    <div class="pad sec-h"><h2>Chapters</h2><button class="link" onclick="editChapter()">+ Chapter</button></div>
     <div class="strip" id="strip"></div>
     <div class="pad">
       <div class="sec-h"><h2>Next small steps</h2><button class="link" onclick="go('focus')">Focus →</button></div>
@@ -211,7 +234,7 @@ nav button.active{color:var(--accent)}
 
 <script>
 /* ============ Version ============ */
-const VERSION = '0.2.2';
+const VERSION = '0.3.0';
 
 /* ============ Firebase (Realtime Database, europe-west1) ============
    Sync stays off until apiKey and appId are filled in.
@@ -251,7 +274,9 @@ function normalise(r){
   const arr = v => Array.isArray(v) ? v.filter(x=>x!=null) : (v && typeof v==="object" ? Object.values(v) : []);
   return {
     chapters: arr(r.chapters).filter(c=>c && c.title && c.month).map(c=>({id:c.id||uid(), title:String(c.title), month:String(c.month),
-      day: c.day? Number(c.day) : null, note: c.note||"", colour: COLOURS[c.colour]? c.colour : "teal", maybe: !!c.maybe})),
+      day: c.day? Number(c.day) : null, note: c.note||"", colour: COLOURS[c.colour]? c.colour : "teal", maybe: !!c.maybe,
+      moments: arr(c.moments).filter(m=>m && m.title && /^\d{4}-\d{2}-\d{2}$/.test(m.date)).map(m=>({id:m.id||uid(), title:String(m.title),
+        date:m.date, time: /^\d{2}:\d{2}$/.test(m.time||"") ? m.time : "", note: m.note||"", gcal: m.gcal||""}))})),
     priorities: arr(r.priorities).filter(p=>p && p.title).map(p=>({id:p.id||uid(), title:String(p.title), why:p.why||"",
       colour: COLOURS[p.colour]? p.colour : "teal", queue: arr(p.queue).map(String)})),
     done: arr(r.done).filter(d=>d && d.text),
@@ -399,30 +424,48 @@ async function syncSignOut(){ try{ await sync.A.signOut(sync.auth); toast("Signe
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today0 = () => { const d=new Date(); d.setHours(0,0,0,0); return d; };
 const monthKey = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
-function chStart(c){ const [y,m]=c.month.split("-").map(Number); return new Date(y,m-1,c.day||1); }
-function chEnd(c){ const [y,m]=c.month.split("-").map(Number); return c.day? new Date(y,m-1,c.day) : new Date(y,m,0); }
+const parseD = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d); };
+const isoD = d => monthKey(d)+"-"+String(d.getDate()).padStart(2,"0");
+// A chapter is a themed stretch (e.g. "Job moves", "Christmas") anchored to a month (optionally a day),
+// holding dated moments. Its span runs from the anchor to its last moment.
+const momentsOf = c => c.moments.slice().sort((a,b)=>a.date.localeCompare(b.date) || (a.time||"").localeCompare(b.time||""));
+function anchorStart(c){ const [y,m]=c.month.split("-").map(Number); return new Date(y,m-1,c.day||1); }
+function anchorEnd(c){ const [y,m]=c.month.split("-").map(Number); return c.day? new Date(y,m-1,c.day) : new Date(y,m,0); }
+function chStart(c){ const ms = momentsOf(c), a = anchorStart(c); return ms.length && parseD(ms[0].date) < a ? parseD(ms[0].date) : a; }
+function chEnd(c){ const ms = momentsOf(c), a = anchorEnd(c); return ms.length && parseD(ms[ms.length-1].date) > a ? parseD(ms[ms.length-1].date) : a; }
 const isPast = c => chEnd(c) < today0();
+const momentPast = m => parseD(m.date) < today0();
+const nextMoment = c => momentsOf(c).find(m=>!momentPast(m));
 function whenLabel(c){
-  const d = chStart(c);
-  return c.day ? d.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})
-               : d.toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+  const s = chStart(c), e = chEnd(c);
+  if (!c.moments.length && c.day) return s.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+  if (monthKey(s) === monthKey(e)) return s.toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+  const sameY = s.getFullYear() === e.getFullYear();
+  return s.toLocaleDateString("en-GB",{month:"short", ...(sameY?{}:{year:"numeric"})}) + "–" + e.toLocaleDateString("en-GB",{month:"short",year:"numeric"});
 }
-function countdown(c){
-  const t = today0(), s = chStart(c);
-  const days = Math.round((s - t)/864e5);
-  if (days <= 0) return {n:"Now", u:""};
-  if (days === 1) return {n:"1", u:"day"};
+function countdownTo(s){
+  const t = today0(), days = Math.round((s - t)/864e5);
+  if (days <= 0) return {n:"Today", u:""};
+  if (days === 1) return {n:"Tomorrow", u:""};
   if (days <= 21) return {n:String(days), u:"days"};
   if (days <= 70) return {n:String(Math.round(days/7)), u:"weeks"};
   const months = (s.getFullYear()-t.getFullYear())*12 + s.getMonth()-t.getMonth();
   return {n:String(months), u: months===1?"month":"months"};
 }
-const byDate = (a,b) => chStart(a)-chStart(b);
+const countdown = c => countdownTo(anchorStart(c) < today0() ? today0() : anchorStart(c));
+const cdText = d => { const x = countdownTo(d); return x.u ? `${x.n} ${x.u}` : x.n; };
+function timeLabel(t){ if (!t) return ""; let [h,m] = t.split(":").map(Number); const ap = h>=12?"pm":"am"; h = h%12||12; return h + (m?":"+String(m).padStart(2,"0"):"") + ap; }
+const momentDay = m => parseD(m.date).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+const byDate = (a,b) => {
+  const na = nextMoment(a), nb = nextMoment(b);
+  const da = na ? parseD(na.date) : anchorStart(a), db = nb ? parseD(nb.date) : anchorStart(b);
+  return da - db;
+};
 
 /* ============ Render ============ */
 function render(){
   document.getElementById("today").textContent = new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
-  renderWelcome(); renderRibbon(); renderStrip(); renderPeek(); renderFocus(); renderBack();
+  renderWelcome(); renderRibbon(); renderNext(); renderStrip(); renderPeek(); renderFocus(); renderBack();
 }
 function renderWelcome(){
   document.getElementById("welcome").innerHTML = hasContent(state) ? "" :
@@ -433,21 +476,41 @@ function renderWelcome(){
 }
 function cardBg(c){ return photos[c.id] ? `background-image:url('${photos[c.id]}')` : `background:${grad(c.colour)}`; }
 function chapterCard(c, small){
-  const cd = countdown(c), past = isPast(c);
-  return `<button class="cc ${small?"small":""}" style="${cardBg(c)}" onclick="editChapter('${c.id}')" id="cc-${c.id}">
+  const past = isPast(c), nm = nextMoment(c);
+  const later = nm ? momentsOf(c).filter(m=>!momentPast(m) && m.id!==nm.id).slice(0, 2) : [];
+  const cd = nm ? countdownTo(parseD(nm.date)) : countdown(c);
+  const n = c.moments.length;
+  return `<button class="cc ${small?"small":""}" style="${cardBg(c)}" onclick="openChapter('${c.id}')" id="cc-${c.id}">
     <div class="shade"></div>
     <div class="top"><span class="pill">${esc(whenLabel(c))}</span>${c.maybe?`<span class="pill">maybe</span>`:""}</div>
     <div class="bot">
-      ${past?"":`<div class="count">${cd.n}<small>${cd.u?cd.u+" to go":""}</small></div>`}
+      ${past?"":`<div class="count">${cd.n}<small>${cd.u?cd.u:""}</small></div>
+        ${nm?`<div class="nx">${esc(nm.title)}</div>`:""}`}
       <div class="t">${esc(c.title)}</div>
-      ${c.note?`<div class="n">${esc(c.note)}</div>`:""}
+      ${later.length && !small ? `<div class="later">${later.map(m=>`<div>${esc(momentDay(m))} · ${esc(m.title)}</div>`).join("")}</div>`
+        : c.note && !nm ? `<div class="n">${esc(c.note)}</div>` : ""}
+      ${small && n ? `<div class="n">${n} moment${n>1?"s":""}</div>` : ""}
     </div></button>`;
+}
+// Moments in the next fortnight, across every chapter
+function renderNext(){
+  const t = today0(), lim = new Date(t); lim.setDate(lim.getDate()+14);
+  const list = [];
+  state.chapters.forEach(c => c.moments.forEach(m => { const d = parseD(m.date); if (d >= t && d <= lim) list.push({c, m, d}); }));
+  list.sort((a,b)=> a.d-b.d || (a.m.time||"").localeCompare(b.m.time||""));
+  const box = document.getElementById("nextUp");
+  box.hidden = !list.length;
+  document.getElementById("nextList").innerHTML = list.slice(0,6).map(({c,m,d})=>`<div class="peek-row" onclick="openChapter('${c.id}')">
+      <span class="dot" style="background:${COLOURS[c.colour][1]}"></span>
+      <div style="flex:1"><div class="pt">${esc(momentDay(m))}${m.time?" · "+timeLabel(m.time):""} · ${esc(c.title)}</div><div class="ps">${esc(m.title)}</div></div>
+      <span class="when-chip">${esc(cdText(d))}</span>
+    </div>`).join("");
 }
 function renderRibbon(){
   const t = new Date(), out = [];
   for (let i=0;i<12;i++){
     const d = new Date(t.getFullYear(), t.getMonth()+i, 1), key = monthKey(d);
-    const chs = state.chapters.filter(c=>c.month===key);
+    const chs = state.chapters.filter(c=>monthKey(chStart(c)) <= key && key <= monthKey(chEnd(c)));
     const lbl = d.toLocaleDateString("en-GB",{month:"short"}).slice(0,1) + (d.getMonth()===0&&i>0?"'"+String(d.getFullYear()).slice(2):"");
     out.push(`<button class="rm ${i===0?"now":""}" onclick="jumpTo('${key}')" title="${d.toLocaleDateString("en-GB",{month:"long",year:"numeric"})}">
       <div class="bar">${chs.slice(0,4).map(c=>`<span style="background:${COLOURS[c.colour][1]}"></span>`).join("")}</div>
@@ -456,7 +519,7 @@ function renderRibbon(){
   document.getElementById("ribbon").innerHTML = out.join("");
 }
 function jumpTo(key){
-  const c = state.chapters.filter(c=>c.month===key && !isPast(c)).sort(byDate)[0];
+  const c = state.chapters.filter(c=>monthKey(chStart(c)) <= key && key <= monthKey(chEnd(c)) && !isPast(c)).sort(byDate)[0];
   if (!c){ editChapter(null, key); return; }
   const el = document.getElementById("cc-"+c.id);
   if (el) el.scrollIntoView({behavior:"smooth",inline:"start",block:"nearest"});
@@ -566,15 +629,61 @@ function openMenu(){
     <div class="ver">v${VERSION}</div>`);
 }
 
+/* Chapter view: its moments, newest-next first */
+function openChapter(id){
+  const c = state.chapters.find(x=>x.id===id); if (!c) return;
+  const ms = momentsOf(c), up = ms.filter(m=>!momentPast(m)), done = ms.filter(momentPast);
+  const row = m => `<div class="mo ${momentPast(m)?"past":""}" onclick="editMoment('${c.id}','${m.id}')">
+      <div class="md"><b>${parseD(m.date).getDate()}</b><span>${parseD(m.date).toLocaleDateString("en-GB",{month:"short"})}</span></div>
+      <div style="flex:1"><div class="mt">${esc(m.title)}</div>
+        <div class="sub">${esc(parseD(m.date).toLocaleDateString("en-GB",{weekday:"long"}))}${m.time?" · "+timeLabel(m.time):""}${m.note?" · "+esc(m.note):""}</div></div>
+      ${momentPast(m)?"":`<span class="when-chip">${esc(cdText(parseD(m.date)))}</span>`}
+    </div>`;
+  openSheet(`<div class="ch-head" style="${cardBg(c)}"><div class="shade"></div>
+      <div class="chh-in"><span class="pill">${esc(whenLabel(c))}</span><h2>${esc(c.title)}</h2>${c.note?`<div class="n">${esc(c.note)}</div>`:""}</div></div>
+    ${up.length ? up.map(row).join("") : `<div class="empty">No moments coming up. Add the dated things in this chapter.</div>`}
+    <div class="btn-row" style="margin-top:12px"><button class="btn" onclick="editMoment('${c.id}')">+ Add a moment</button>
+      <button class="btn line" onclick="editChapter('${c.id}')">Edit chapter</button></div>
+    ${done.length ? `<details style="margin-top:14px"><summary class="sub">${done.length} already happened</summary>${done.reverse().map(row).join("")}</details>` : ""}`);
+}
+function editMoment(cid, mid){
+  const c = state.chapters.find(x=>x.id===cid); if (!c) return;
+  const t = today0(), a = anchorStart(c);
+  const m = mid ? c.moments.find(x=>x.id===mid) : {title:"", date: isoD(a > t ? a : t), time:"", note:""};
+  openSheet(`<h2 style="margin-bottom:4px">${mid?"Edit":"New"} moment</h2><div class="sub" style="margin-bottom:14px">${esc(c.title)}</div>
+    <div class="f"><label>What</label><input type="text" id="mT" value="${esc(m.title)}" placeholder="e.g. Camlock phone interview"></div>
+    <div class="row2">
+      <div class="f"><label>Date</label><input type="date" id="mD" value="${m.date}"></div>
+      <div class="f"><label>Time (optional)</label><input type="time" id="mH" value="${m.time||""}"></div>
+    </div>
+    <div class="f"><label>Note</label><input type="text" id="mN" value="${esc(m.note)}"></div>
+    <div class="acts">${mid?`<button class="btn danger" onclick="delMoment('${cid}','${mid}')">Delete</button>`:"<span></span>"}
+      <div><button class="btn ghost" onclick="openChapter('${cid}')">Back</button><button class="btn" onclick="saveMoment('${cid}','${mid||""}')">Save</button></div></div>`);
+  if (!mid) setTimeout(()=>document.getElementById("mT").focus(), 50);
+}
+function saveMoment(cid, mid){
+  const c = state.chapters.find(x=>x.id===cid), t = document.getElementById("mT"), d = document.getElementById("mD").value;
+  const v = {title:t.value.trim(), date:d, time:document.getElementById("mH").value||"", note:document.getElementById("mN").value.trim()};
+  if (!v.title){ t.focus(); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)){ document.getElementById("mD").focus(); return; }
+  if (mid) Object.assign(c.moments.find(x=>x.id===mid), v); else c.moments.push({id:uid(), gcal:"", ...v});
+  save(); openChapter(cid);
+}
+function delMoment(cid, mid){
+  const c = state.chapters.find(x=>x.id===cid);
+  c.moments = c.moments.filter(x=>x.id!==mid); save(); openChapter(cid);
+}
+
 function editChapter(id, month){
   pendingPhoto = undefined;
   const c = id ? state.chapters.find(x=>x.id===id)
     : {month: month || monthKey(new Date()), day:null, title:"", note:"", colour:"teal", maybe:false};
   const ph = id && photos[id];
-  openSheet(`<h2 style="margin-bottom:14px">${id?"Edit":"New"} chapter</h2>
-    <div class="f"><label>What</label><input type="text" id="cT" value="${esc(c.title)}" placeholder="e.g. Summer holiday"></div>
+  openSheet(`<h2 style="margin-bottom:4px">${id?"Edit":"New"} chapter</h2>
+    <div class="sub" style="margin-bottom:14px">A themed stretch, like "Job moves" or "Christmas". Add its dated moments next.</div>
+    <div class="f"><label>What</label><input type="text" id="cT" value="${esc(c.title)}" placeholder="e.g. Christmas"></div>
     <div class="row2">
-      <div class="f"><label>Month</label><input type="month" id="cM" value="${c.month}"></div>
+      <div class="f"><label>Starts (month)</label><input type="month" id="cM" value="${c.month}"></div>
       <div class="f"><label>Day (optional)</label><input type="number" id="cD" min="1" max="31" value="${c.day||""}"></div>
     </div>
     <div class="f"><label>Note</label><input type="text" id="cN" value="${esc(c.note)}"></div>
@@ -612,9 +721,9 @@ function saveChapter(id){
     colour:pickedColour(), maybe:document.getElementById("cY").checked};
   if (!v.title){ t.focus(); return; }
   if (id) Object.assign(state.chapters.find(x=>x.id===id), v);
-  else { id = uid(); state.chapters.push({id, ...v}); }
+  else { id = uid(); state.chapters.push({id, moments:[], ...v}); }
   if (pendingPhoto !== undefined) setPhoto(id, pendingPhoto);
-  closeSheet(); save();
+  save(); openChapter(id);
 }
 function delChapter(id){
   if (photos[id]) setPhoto(id, null);

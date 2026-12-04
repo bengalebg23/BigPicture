@@ -1,7 +1,7 @@
 # Big Picture — HANDOFF
 
 A place to step back from the day-to-day: the year in chapters, three or four priorities with one small step each, and a look back at what's moved.
-Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.2.2**
+Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.3.0**
 
 ## Architecture
 - Single-file PWA at the repo root: `index.html` + `sw.js` + `manifest.json` (no `id`) + `icon-192.png` / `icon-512.png`. No build step.
@@ -10,16 +10,18 @@ Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.2.2**
 - localStorage keys are prefixed `bp-`: `bp-state` (whole plan), `bp-photo-<chapterId>`, `bp-tab`, `bp-dirty` (local changes not yet in the cloud), `bp-backup-day`.
 
 ## Screens
-- **Year**: 12-month ribbon (coloured bars per chapter), swipeable chapter cards with countdowns and optional photo, and a peek at each priority's next step.
+- **Year**: 12-month ribbon (a bar for each chapter in every month it spans), "Next two weeks" (moments across all chapters), swipeable chapter cards (countdown to the next moment, the next couple after it, optional photo), and a peek at each priority's next step.
+- **Chapter view** (tap a card): its moments with countdowns, add/edit/delete moments, edit chapter; past moments folded away.
 - **Focus**: one card per priority showing only the top step of its queue. Ticking moves it to `done` and shows the next queued step, or an input for one.
 - **Look back**: steps done in the last 30 days / 2 months, chapters lived, past chapter cards, done list grouped by month.
 - **⋯ menu**: cloud sync (sign in/out, status, retry), import a plan (JSON file), export backup.
 
 ## Data
-`{chapters:[{id, title, month:"YYYY-MM", day|null, note, colour, maybe}], priorities:[{id, title, why, colour, queue:[text]}], done:[{id, pid, ptitle, colour, text, date}], updated}`
+`{chapters:[{id, title, month:"YYYY-MM", day|null, note, colour, maybe, moments:[{id, title, date:"YYYY-MM-DD", time:"HH:MM"|"", note, gcal}]}], priorities:[{id, title, why, colour, queue:[text]}], done:[{id, pid, ptitle, colour, text, date}], updated}`
+Chapters are themed stretches ("Job moves", "Christmas"); moments are the dated things inside them. A chapter spans from its anchor month to its last moment. `gcal` is reserved for the Google Calendar event id.
 Colours: teal, lake, terracotta, forest, plum, gold, rose, slate.
 
-**The repo is public: no personal data in code.** The app starts empty. Ben's plan was given to him as a JSON file to import from the ⋯ menu.
+**The repo is public: no personal data in code.** The app starts empty. Ben's plan is given to him as a versioned JSON file (e.g. `bigpicture-plan-v0.3.0.json`) to import from the ⋯ menu.
 
 ## Cloud sync
 - Firebase project `bigpicture-90857`, Realtime Database europe-west1, modular SDK 10.12.0 loaded from gstatic.
@@ -34,6 +36,10 @@ Colours: teal, lake, terracotta, forest, plum, gold, rose, slate.
 ## Reminders
 Google Calendar event "Big Picture: 20 minute look", Sundays and Wednesdays 8:30pm, pop-up at start.
 
+## Lessons
+- Python `open(p,'w').write(open(p).read()...)` truncates the file before reading it: v0.2.2 shipped an empty sw.js. Read first, then write.
+
 ## Open threads
+- Google Calendar: read Family + own calendar weekly and refresh chapters/moments; write new moments back to the calendar.
 - Create Ben's login (Email/Password), put his UID in `database.rules.json` and publish the rules.
 - Add the live link to the calendar reminder and a tile on Home Dashboard.
