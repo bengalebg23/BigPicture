@@ -85,6 +85,9 @@ h2{font-family:Fraunces,serif;font-weight:600;font-size:21px;margin:0}
 .mo{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
 .mo:first-of-type{border-top:none}
 .mo.past{opacity:.55}
+.mo.hid{opacity:.4}
+.eye{border:none;background:none;color:var(--muted,#888);font-size:12px;font-weight:600;cursor:pointer;padding:6px 2px;flex:none}
+.hid-bar{display:flex;justify-content:space-between;align-items:center;margin:4px 0 2px}
 .md{width:44px;flex:none;text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px 0;line-height:1.1}
 .md b{display:block;font-family:Fraunces,serif;font-size:19px}
 .md span{font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:600}
@@ -243,7 +246,7 @@ nav button.active{color:var(--accent)}
 
 <script>
 /* ============ Version ============ */
-const VERSION = '0.4.1';
+const VERSION = '0.5.0';
 
 /* ============ Firebase (Realtime Database, europe-west1) ============
    Sync stays off until apiKey and appId are filled in.
@@ -285,7 +288,7 @@ function normalise(r){
     chapters: arr(r.chapters).filter(c=>c && c.title && c.month).map(c=>({id:c.id||uid(), title:String(c.title), month:String(c.month),
       day: c.day? Number(c.day) : null, note: c.note||"", colour: COLOURS[c.colour]? c.colour : "teal", maybe: !!c.maybe,
       moments: arr(c.moments).filter(m=>m && m.title && /^\d{4}-\d{2}-\d{2}$/.test(m.date)).map(m=>({id:m.id||uid(), title:String(m.title),
-        date:m.date, time: /^\d{2}:\d{2}$/.test(m.time||"") ? m.time : "", note: m.note||"", gcal: m.gcal||"", gcalCal: m.gcalCal||""}))})),
+        date:m.date, time: /^\d{2}:\d{2}$/.test(m.time||"") ? m.time : "", note: m.note||"", gcal: m.gcal||"", gcalCal: m.gcalCal||"", hidden: !!m.hidden}))})),
     priorities: arr(r.priorities).filter(p=>p && p.title).map(p=>({id:p.id||uid(), title:String(p.title), why:p.why||"",
       colour: COLOURS[p.colour]? p.colour : "teal", queue: arr(p.queue).map(String)})),
     done: arr(r.done).filter(d=>d && d.text),
@@ -468,7 +471,10 @@ const parseD = s => { const [y,m,d] = s.split("-").map(Number); return new Date(
 const isoD = d => monthKey(d)+"-"+String(d.getDate()).padStart(2,"0");
 // A chapter is a themed stretch (e.g. "Job moves", "Christmas") anchored to a month (optionally a day),
 // holding dated moments. Its span runs from the anchor to its last moment.
-const momentsOf = c => c.moments.slice().sort((a,b)=>a.date.localeCompare(b.date) || (a.time||"").localeCompare(b.time||""));
+// Hidden moments are the finer detail: kept in the chapter (and still linked to the calendar) but left out
+// of the big-picture views unless the chapter's "Show hidden" is on.
+const shownOf = c => c.moments.filter(m=>!m.hidden);
+const momentsOf = (c, all) => (all ? c.moments.slice() : shownOf(c)).sort((a,b)=>a.date.localeCompare(b.date) || (a.time||"").localeCompare(b.time||""));
 function anchorStart(c){ const [y,m]=c.month.split("-").map(Number); return new Date(y,m-1,c.day||1); }
 function anchorEnd(c){ const [y,m]=c.month.split("-").map(Number); return c.day? new Date(y,m-1,c.day) : new Date(y,m,0); }
 function chStart(c){ const ms = momentsOf(c), a = anchorStart(c); return ms.length && parseD(ms[0].date) < a ? parseD(ms[0].date) : a; }
@@ -478,7 +484,7 @@ const momentPast = m => parseD(m.date) < today0();
 const nextMoment = c => momentsOf(c).find(m=>!momentPast(m));
 function whenLabel(c){
   const s = chStart(c), e = chEnd(c);
-  if (!c.moments.length && c.day) return s.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+  if (!shownOf(c).length && c.day) return s.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
   if (monthKey(s) === monthKey(e)) return s.toLocaleDateString("en-GB",{month:"long",year:"numeric"});
   const sameY = s.getFullYear() === e.getFullYear();
   return s.toLocaleDateString("en-GB",{month:"short", ...(sameY?{}:{year:"numeric"})}) + "–" + e.toLocaleDateString("en-GB",{month:"short",year:"numeric"});
@@ -519,7 +525,7 @@ function chapterCard(c, small){
   const past = isPast(c), nm = nextMoment(c);
   const later = nm ? momentsOf(c).filter(m=>!momentPast(m) && m.id!==nm.id).slice(0, 2) : [];
   const cd = nm ? countdownTo(parseD(nm.date)) : countdown(c);
-  const n = c.moments.length;
+  const n = shownOf(c).length;
   return `<button class="cc ${small?"small":""}" style="${cardBg(c)}" onclick="openChapter('${c.id}')" id="cc-${c.id}">
     <div class="shade"></div>
     <div class="top"><span class="pill">${esc(whenLabel(c))}</span>${c.maybe?`<span class="pill">maybe</span>`:""}</div>
@@ -536,7 +542,7 @@ function chapterCard(c, small){
 function renderNext(){
   const t = today0(), lim = new Date(t); lim.setDate(lim.getDate()+14);
   const list = [];
-  state.chapters.forEach(c => c.moments.forEach(m => { const d = parseD(m.date); if (d >= t && d <= lim) list.push({c, m, d}); }));
+  state.chapters.forEach(c => shownOf(c).forEach(m => { const d = parseD(m.date); if (d >= t && d <= lim) list.push({c, m, d}); }));
   list.sort((a,b)=> a.d-b.d || (a.m.time||"").localeCompare(b.m.time||""));
   const box = document.getElementById("nextUp");
   box.hidden = !list.length;
@@ -673,15 +679,18 @@ function openMenu(){
 /* Chapter view: its moments, newest-next first */
 function openChapter(id){
   const c = state.chapters.find(x=>x.id===id); if (!c) return;
-  const ms = momentsOf(c), up = ms.filter(m=>!momentPast(m)), done = ms.filter(momentPast);
-  const row = m => `<div class="mo ${momentPast(m)?"past":""}" onclick="editMoment('${c.id}','${m.id}')">
+  const nHid = c.moments.filter(m=>m.hidden).length, all = !!showHidden[id] && nHid > 0;
+  const ms = momentsOf(c, all), up = ms.filter(m=>!momentPast(m)), done = ms.filter(momentPast);
+  const row = m => `<div class="mo ${momentPast(m)?"past":""} ${m.hidden?"hid":""}" onclick="editMoment('${c.id}','${m.id}')">
       <div class="md"><b>${parseD(m.date).getDate()}</b><span>${parseD(m.date).toLocaleDateString("en-GB",{month:"short"})}</span></div>
       <div style="flex:1"><div class="mt">${esc(m.title)}</div>
         <div class="sub">${esc(parseD(m.date).toLocaleDateString("en-GB",{weekday:"long"}))}${m.time?" · "+timeLabel(m.time):""}${m.note?" · "+esc(m.note):""}</div></div>
       ${momentPast(m)?"":`<span class="when-chip">${esc(cdText(parseD(m.date)))}</span>`}
+      <button class="eye" onclick="event.stopPropagation();toggleHidden('${c.id}','${m.id}')">${m.hidden?"Unhide":"Hide"}</button>
     </div>`;
   openSheet(`<div class="ch-head" style="${cardBg(c)}"><div class="shade"></div>
       <div class="chh-in"><span class="pill">${esc(whenLabel(c))}</span><h2>${esc(c.title)}</h2>${c.note?`<div class="n">${esc(c.note)}</div>`:""}</div></div>
+    ${nHid ? `<div class="hid-bar"><span class="sub">${nHid} hidden</span><button class="link" onclick="showHidden['${id}']=${all?"false":"true"};setTimeout(()=>openChapter('${id}'),0)">${all?"Hide them":"Show hidden"}</button></div>` : ""}
     ${up.length ? up.map(row).join("") : `<div class="empty">No moments coming up. Add the dated things in this chapter.</div>`}
     <div class="btn-row" style="margin-top:12px"><button class="btn" onclick="editMoment('${c.id}')">+ Add a moment</button>
       <button class="btn line" onclick="editChapter('${c.id}')">Edit chapter</button></div>
@@ -698,6 +707,7 @@ function editMoment(cid, mid){
       <div class="f"><label>Time (optional)</label><input type="time" id="mH" value="${m.time||""}"></div>
     </div>
     <div class="f"><label>Note</label><input type="text" id="mN" value="${esc(m.note)}"></div>
+    <label class="check f"><input type="checkbox" id="mX" ${m.hidden?"checked":""}>Hide (finer detail, not big picture)</label>
     ${!gcalOn() ? "" : m.gcal ? `<p class="sub" style="margin:0">Linked to Google Calendar: changes to the title, date or time update it too.</p>`
       : `<label class="check f"><input type="checkbox" id="mG" ${mid?"":"checked"}>Add to Google Calendar${gcalWriteName()?" ("+esc(gcalWriteName())+")":""}</label>`}
     <div class="acts">${mid?`<button class="btn danger" onclick="delMoment('${cid}','${mid}')">Delete</button>`:"<span></span>"}
@@ -706,7 +716,7 @@ function editMoment(cid, mid){
 }
 function saveMoment(cid, mid){
   const c = state.chapters.find(x=>x.id===cid), t = document.getElementById("mT"), d = document.getElementById("mD").value;
-  const v = {title:t.value.trim(), date:d, time:document.getElementById("mH").value||"", note:document.getElementById("mN").value.trim()};
+  const v = {title:t.value.trim(), date:d, time:document.getElementById("mH").value||"", note:document.getElementById("mN").value.trim(), hidden:document.getElementById("mX").checked};
   if (!v.title){ t.focus(); return; }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)){ document.getElementById("mD").focus(); return; }
   const g = document.getElementById("mG"), wantAdd = !!(g && g.checked);
@@ -715,6 +725,11 @@ function saveMoment(cid, mid){
   else { mo = {id:uid(), gcal:"", gcalCal:"", ...v}; c.moments.push(mo); }
   save(); openChapter(cid);
   if (gcalOn()){ if (mo.gcal){ if (changed) gcalPatch(mo); } else if (wantAdd) gcalInsert(mo, c); }
+}
+const showHidden = {};   // per chapter, this session only
+function toggleHidden(cid, mid){
+  const c = state.chapters.find(x=>x.id===cid), m = c && c.moments.find(x=>x.id===mid); if (!m) return;
+  m.hidden = !m.hidden; save(); setTimeout(()=>openChapter(cid), 0);
 }
 function delMoment(cid, mid){
   const c = state.chapters.find(x=>x.id===cid);

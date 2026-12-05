@@ -1,7 +1,7 @@
 # Big Picture — HANDOFF
 
 A place to step back from the day-to-day: the year in chapters, three or four priorities with one small step each, and a look back at what's moved.
-Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.4.1**
+Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.5.0**
 
 ## Architecture
 - Single-file PWA at the repo root: `index.html` + `sw.js` + `manifest.json` (no `id`) + `icon-192.png` / `icon-512.png`. No build step.
@@ -13,12 +13,13 @@ Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.4.1**
 - Version shows faintly next to the date at the top of the Year screen (and in the ⋯ menu).
 - **Year**: 12-month ribbon (a bar for each chapter in every month it spans), "Next two weeks" (moments across all chapters), swipeable chapter cards (countdown to the next moment, the next couple after it, optional photo), and a peek at each priority's next step.
 - **Chapter view** (tap a card): its moments with countdowns, add/edit/delete moments, edit chapter; past moments folded away.
+- **Hidden moments (v0.5.0)**: each moment row has Hide/Unhide, and the edit sheet has a "Hide" tick. Hidden moments are the finer detail: left out of the Year screen (Next two weeks, card countdowns and "next" lines, moment counts, chapter span on the ribbon) but kept in the chapter and still linked to the calendar, so they don't reappear in "From your calendar". Chapter view shows "N hidden · Show hidden" to reveal them faded; the toggle is per chapter, this session only.
 - **Focus**: one card per priority showing only the top step of its queue. Ticking moves it to `done` and shows the next queued step, or an input for one.
 - **Look back**: steps done in the last 30 days / 2 months, chapters lived, past chapter cards, done list grouped by month.
 - **⋯ menu**: cloud sync (sign in/out, status, retry), import a plan (JSON file), export backup.
 
 ## Data
-`{chapters:[{id, title, month:"YYYY-MM", day|null, note, colour, maybe, moments:[{id, title, date:"YYYY-MM-DD", time:"HH:MM"|"", note, gcal}]}], priorities:[{id, title, why, colour, queue:[text]}], done:[{id, pid, ptitle, colour, text, date}], updated}`
+`{chapters:[{id, title, month:"YYYY-MM", day|null, note, colour, maybe, moments:[{id, title, date:"YYYY-MM-DD", time:"HH:MM"|"", note, gcal, gcalCal, hidden}]}], priorities:[{id, title, why, colour, queue:[text]}], done:[{id, pid, ptitle, colour, text, date}], updated}`
 Chapters are themed stretches ("Job moves", "Christmas"); moments are the dated things inside them. A chapter spans from its anchor month to its last moment. `gcal` is reserved for the Google Calendar event id.
 Colours: teal, lake, terracotta, forest, plum, gold, rose, slate.
 
