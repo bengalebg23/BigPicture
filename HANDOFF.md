@@ -1,7 +1,7 @@
 # Big Picture — HANDOFF
 
 A place to step back from the day-to-day: the year in chapters, three or four priorities with one small step each, and a look back at what's moved.
-Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.5.0**
+Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.6.0**
 
 ## Architecture
 - Single-file PWA at the repo root: `index.html` + `sw.js` + `manifest.json` (no `id`) + `icon-192.png` / `icon-512.png`. No build step.
@@ -45,6 +45,14 @@ Colours: teal, lake, terracotta, forest, plum, gold, rose, slate.
 - New moments: "Add to Google Calendar" ticked by default → POST to the chosen calendar (all-day, or 1 hour if a time is set, Europe/London).
 - Cached events/calendars in `bp-gcal-cache` so the list shows without signing in again; quiet re-check on open if this session's token is still valid.
 
+## Claude link (v0.6.0)
+- So Ben can talk his plan through with Claude (e.g. on the drive home) and Claude can suggest changes.
+- ⋯ menu → Claude link → Turn on: makes a random 24-char `settings.shareKey` (synced). New link rotates it (old share + inbox deleted); Turn off removes both.
+- `share/<key>`: read-only snapshot written by the app after each sync (priorities with steps, chapters with moments, last 60 done; no photos, no calendar ids). Includes the inbox URL and `howToSuggest` (op list) so any Claude session reading it knows how to suggest.
+- `inbox/<key>/<pushId>`: anyone with the key can create (never overwrite) a flat object `{op, why?, ...}`; only Ben can read/delete. Ops: addStep, doneStep, editStep, removeStep, makeNext, addPriority, editPriority, addChapter, editChapter, addMoment, editMoment, removeMoment, note.
+- Year screen "Suggested by Claude": Accept / Reject each, or Accept all. Accepting applies the op locally and saves with Ben's login; suggestions that no longer match get Dismiss only. Accepted new/edited moments follow the usual Google Calendar add/patch.
+- Rules for `share` and `inbox` are in `database.rules.json` and must be pasted into the Firebase console.
+
 ## Reminders
 Google Calendar event "Big Picture: 20 minute look", Sundays and Wednesdays 8:30pm, pop-up at start.
 
@@ -55,5 +63,5 @@ Google Calendar event "Big Picture: 20 minute look", Sundays and Wednesdays 8:30
 
 ## Open threads
 - Deleting a moment doesn't delete its calendar event (deliberate for now).
-- Confirm the rules from `database.rules.json` are published in the console.
+- Publish the v0.6.0 rules from `database.rules.json` in the console (adds `share` and `inbox`).
 - Add the live link to the calendar reminder and a tile on Home Dashboard.

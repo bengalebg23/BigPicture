@@ -199,6 +199,10 @@ nav button.active{color:var(--accent)}
       <div class="sec-h"><h2>From your calendar</h2><button class="link" id="calCheck" onclick="gcalCheck()">Check</button></div>
       <div class="peek" id="calList"></div>
     </div>
+    <div class="pad" id="claudeBox" hidden>
+      <div class="sec-h"><h2>Suggested by Claude</h2><button class="link" id="claudeAll" onclick="inboxAcceptAll()">Accept all</button></div>
+      <div class="peek" id="claudeList"></div>
+    </div>
     <div class="pad sec-h"><h2>Chapters</h2><button class="link" onclick="editChapter()">+ Chapter</button></div>
     <div class="strip" id="strip"></div>
     <div class="pad">
@@ -246,7 +250,7 @@ nav button.active{color:var(--accent)}
 
 <script>
 /* ============ Version ============ */
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 
 /* ============ Firebase (Realtime Database, europe-west1) ============
    Sync stays off until apiKey and appId are filled in.
@@ -280,7 +284,7 @@ const grad = c => { const p = COLOURS[c]||COLOURS.teal; return `linear-gradient(
 /* ============ State ============
    No personal data in this file: the repo is public. Start empty; import a plan from the ⋯ menu. */
 const uid = () => Math.random().toString(36).slice(2,10);
-const EMPTY = () => ({chapters:[], priorities:[], done:[], settings:{gcalRead:[], gcalWrite:""}, ignored:[], updated:0});
+const EMPTY = () => ({chapters:[], priorities:[], done:[], settings:{gcalRead:[], gcalWrite:"", shareKey:""}, ignored:[], updated:0});
 function normalise(r){
   r = r && typeof r === "object" ? r : {};
   const arr = v => Array.isArray(v) ? v.filter(x=>x!=null) : (v && typeof v==="object" ? Object.values(v) : []);
@@ -292,7 +296,8 @@ function normalise(r){
     priorities: arr(r.priorities).filter(p=>p && p.title).map(p=>({id:p.id||uid(), title:String(p.title), why:p.why||"",
       colour: COLOURS[p.colour]? p.colour : "teal", queue: arr(p.queue).map(String)})),
     done: arr(r.done).filter(d=>d && d.text),
-    settings: {gcalRead: arr(r.settings && r.settings.gcalRead).map(String), gcalWrite: String((r.settings && r.settings.gcalWrite) || "")},
+    settings: {gcalRead: arr(r.settings && r.settings.gcalRead).map(String), gcalWrite: String((r.settings && r.settings.gcalWrite) || ""),
+      shareKey: /^[a-z0-9]{20,64}$/.test((r.settings && r.settings.shareKey) || "") ? r.settings.shareKey : ""},
     ignored: arr(r.ignored).map(String).slice(-500),
     updated: Number(r.updated)||0
   };
@@ -339,7 +344,7 @@ async function syncLoad(){
   sync.starting = false;
   sync.D.onValue(sync.D.ref(sync.db, ".info/connected"), s => { sync.online = !!s.val(); syncStatus(); if (sync.online) syncPush(); });
   sync.A.onAuthStateChanged(sync.auth, user => {
-    sync.unsubs.forEach(u=>u()); sync.unsubs = [];
+    sync.unsubs.forEach(u=>u()); sync.unsubs = []; inboxListen("");
     sync.user = user; sync.ready = false; sync.error = "";
     if (user){
       sync.unsubs.push(sync.D.onValue(fbRef("data"), snap => onRemote(snap.val()), syncFail));
@@ -354,6 +359,7 @@ async function syncLoad(){
 window.addEventListener("online", syncStart);
 
 function onRemote(val){
+  setTimeout(shareSync, 0);                   // runs once the state below has settled
   const dirty = lsGet(LS_DIRTY) === "1";
   if (!sync.ready){
     sync.ready = true;
@@ -375,7 +381,7 @@ function syncPush(){
   if (!sync.user || !sync.ready || lsGet(LS_DIRTY) !== "1") { syncStatus(); return; }
   const sent = state.updated;
   sync.D.set(fbRef("data"), JSON.parse(JSON.stringify(state)))
-    .then(()=>{ if (state.updated === sent) lsDel(LS_DIRTY); sync.error = ""; syncStatus(); })
+    .then(()=>{ if (state.updated === sent) lsDel(LS_DIRTY); sync.error = ""; syncStatus(); shareSync(); })
     .catch(syncFail);
   syncStatus();
 }
@@ -405,6 +411,7 @@ function syncStatus(){
   const box = document.getElementById("sync-box");
   // Don't rebuild the sign-in form while it's showing: that wiped what was typed and any error message.
   if (box && !(mode === "out" && box.dataset.mode === "out")){ box.innerHTML = syncBoxInner(); box.dataset.mode = mode; }
+  const cb = document.getElementById("claude-box"); if (cb && cb.dataset.mode !== mode){ cb.innerHTML = claudeBoxInner(); cb.dataset.mode = mode; }
 }
 function syncBoxInner(){
   const mode = syncMode();
@@ -511,7 +518,7 @@ const byDate = (a,b) => {
 /* ============ Render ============ */
 function render(){
   document.getElementById("today").innerHTML = esc(new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})) + `<span class="ver-tag">v${VERSION}</span>`;
-  renderWelcome(); renderRibbon(); renderNext(); renderCal(); renderStrip(); renderPeek(); renderFocus(); renderBack();
+  renderWelcome(); renderRibbon(); renderNext(); renderCal(); renderInbox(); renderStrip(); renderPeek(); renderFocus(); renderBack();
 }
 function renderWelcome(){
   document.getElementById("welcome").innerHTML = hasContent(state) ? "" :
@@ -670,6 +677,7 @@ function openMenu(){
   openSheet(`<h2 style="margin-bottom:12px">Big Picture</h2>
     <div class="menu-sec" id="sync-box" data-mode="${syncMode()}">${syncBoxInner()}</div>
     <div class="menu-sec" id="gcal-box">${gcalBoxInner()}</div>
+    <div class="menu-sec" id="claude-box">${claudeBoxInner()}</div>
     <div class="menu-sec"><span class="legend">Your plan</span>
       <div class="btn-row"><button class="btn line" onclick="document.getElementById('importIn').click()">Import a plan</button>
       <button class="btn line" onclick="exportPlan()">Export backup</button></div></div>
@@ -1043,6 +1051,188 @@ function gcalDisconnect(){
   lsDel(LS_GCAL_ON); lsDel(LS_GCAL_CACHE); try{ sessionStorage.removeItem(SS_GCAL_TOK); }catch(e){}
   Object.assign(gcal, {token:null, exp:0, cals:[], events:[], fetchedAt:0, error:""});
   gcalBoxRefresh(); setTimeout(render, 0); toast("Google Calendar disconnected.");
+}
+
+
+/* ============ Claude link (v0.6.0) ============
+   share/<key>        read-only copy of the plan; anyone holding the key can read it (Claude, on the drive home).
+   inbox/<key>/<id>   Claude adds suggested changes here. Nothing changes until Ben taps Accept,
+                      which applies the change here and saves it with his own login. Rules: database.rules.json. */
+const shareKey = () => state.settings.shareKey || "";
+const shareUrl = () => FB_CONFIG.databaseURL + "/share/" + shareKey() + ".json";
+const inboxUrl = () => FB_CONFIG.databaseURL + "/inbox/" + shareKey() + ".json";
+let inbox = [], inboxUnsub = null, inboxKey = "", lastShared = "";
+const HOW_TO_SUGGEST = {
+  send: "HTTP POST one JSON object per change to the inbox URL. No sign-in needed. Ben accepts or rejects each one in the app.",
+  fields: "op (required), why (optional short reason Ben sees), plus the fields for that op. Flat values only (text, numbers, true/false), text under 1000 characters. Name a priority by pid or priority (its title), a chapter by cid or chapter (its title).",
+  ops: {
+    addStep: "pid|priority, text, first (true = make it the next step)",
+    doneStep: "pid|priority, text (optional: defaults to the current next step)",
+    editStep: "pid|priority, from, to",
+    removeStep: "pid|priority, text",
+    makeNext: "pid|priority, text",
+    addPriority: "title, why",
+    editPriority: "pid|priority, title, why (either)",
+    addChapter: "title, month (YYYY-MM), day, note, maybe",
+    editChapter: "cid|chapter, any of title, month, day, note, maybe",
+    addMoment: "cid|chapter, title, date (YYYY-MM-DD), time (HH:MM), note, hidden",
+    editMoment: "cid|chapter, mid, any of title, date, time, note, hidden",
+    removeMoment: "cid|chapter, mid",
+    note: "text: a note for Ben with no change attached"
+  }
+};
+function shareSnapshot(){
+  return {
+    about: "Ben's Big Picture plan, read-only copy. In each priority the first step is the current next step.",
+    updated: new Date(state.updated || Date.now()).toISOString(),
+    inbox: inboxUrl(), howToSuggest: HOW_TO_SUGGEST,
+    priorities: state.priorities.map(p=>({id:p.id, title:p.title, why:p.why, steps:p.queue})),
+    chapters: state.chapters.map(c=>({id:c.id, title:c.title, month:c.month, day:c.day||0, note:c.note, maybe:c.maybe,
+      moments: momentsOf(c, true).map(m=>({id:m.id, title:m.title, date:m.date, time:m.time, note:m.note, hidden:m.hidden}))})),
+    done: [...state.done].sort((a,b)=>b.date-a.date).slice(0, 60)
+      .map(d=>({priority:d.ptitle||"", text:d.text, date:new Date(d.date).toISOString().slice(0,10)}))
+  };
+}
+function shareSync(){
+  if (!sync.user || !sync.ready) return;
+  const k = shareKey();
+  if (k !== inboxKey) inboxListen(k);
+  if (!k) return;
+  const snap = JSON.stringify(shareSnapshot());
+  if (snap === lastShared) return;
+  sync.D.set(sync.D.ref(sync.db, "share/" + k), JSON.parse(snap)).then(()=>{ lastShared = snap; }).catch(syncFail);
+}
+function inboxListen(k){
+  if (inboxUnsub){ inboxUnsub(); inboxUnsub = null; }
+  inboxKey = k; inbox = []; setTimeout(render, 0);
+  if (!k || !sync.user) return;
+  inboxUnsub = sync.D.onValue(sync.D.ref(sync.db, "inbox/" + k), snap => {
+    const v = snap.val() || {};
+    inbox = Object.keys(v).sort().map(id => Object.assign({}, v[id], {id})).filter(r => typeof r.op === "string");
+    setTimeout(render, 0);
+  }, syncFail);
+}
+function newKey(){
+  const a = new Uint8Array(24); crypto.getRandomValues(a);
+  return Array.from(a, b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
+}
+function shareOn(){
+  if (!sync.user){ toast("Sign in first."); return; }
+  const old = shareKey();
+  state.settings.shareKey = newKey(); lastShared = "";
+  if (old) shareDrop(old);
+  save(); setTimeout(claudeBoxRefresh, 0);
+  toast(old ? "New link made. The old one no longer works." : "Claude link is on.");
+}
+function shareOff(){
+  const old = shareKey(); if (!old) return;
+  state.settings.shareKey = ""; lastShared = "";
+  shareDrop(old); save(); setTimeout(claudeBoxRefresh, 0); toast("Claude link is off.");
+}
+function shareDrop(k){
+  if (!sync.user) return;
+  sync.D.remove(sync.D.ref(sync.db, "share/" + k)).catch(syncFail);
+  sync.D.remove(sync.D.ref(sync.db, "inbox/" + k)).catch(syncFail);
+}
+function copyText(t, what){ navigator.clipboard.writeText(t).then(()=>toast(what + " copied."), ()=>toast("Couldn't copy: press and hold to select it instead.")); }
+function claudeBoxRefresh(){ const b = document.getElementById("claude-box"); if (b) b.innerHTML = claudeBoxInner(); }
+function claudeBoxInner(){
+  const head = `<span class="legend">Claude link</span>`;
+  if (!FB_ON || !sync.user) return head + `<p class="sub" style="margin:0">Sign in to cloud sync first. Then Claude can read your plan and suggest changes for you to accept.</p>`;
+  if (!shareKey()) return head + `<p class="sub" style="margin:0 0 8px">Makes a secret link to a read-only copy of your plan, so Claude can talk it through with you and suggest changes. Nothing changes until you accept it here. Photos aren't shared.</p>
+    <button class="btn" onclick="shareOn()">Turn on</button>`;
+  return head + `<p class="sub" style="margin:0 0 6px">On. Give Claude this link once. Anyone with it can read your plan and send suggestions, but only you can accept them.</p>
+    <p class="sub" style="margin:0 0 8px;word-break:break-all"><b>${esc(shareUrl())}</b></p>
+    <div class="btn-row"><button class="btn" onclick="copyText(shareUrl(),'Link')">Copy link</button>
+      <button class="btn line" onclick="shareOn()">New link</button>
+      <button class="btn ghost" onclick="shareOff()">Turn off</button></div>`;
+}
+
+/* Suggested changes: what each op says, whether it still applies, and how to apply it */
+const sv = v => v == null ? "" : String(v).slice(0, 1000).trim();
+const findP = r => state.priorities.find(p=>p.id===r.pid) || state.priorities.find(p=>r.priority && p.title.toLowerCase()===sv(r.priority).toLowerCase());
+const findC = r => state.chapters.find(c=>c.id===r.cid) || state.chapters.find(c=>r.chapter && c.title.toLowerCase()===sv(r.chapter).toLowerCase());
+const findM = r => { const c = findC(r); return c && c.moments.find(m=>m.id===r.mid); };
+const okDate = v => /^\d{4}-\d{2}-\d{2}$/.test(sv(v)), okTime = v => /^\d{2}:\d{2}$/.test(sv(v));
+const pName = r => { const p = findP(r); return p ? p.title : sv(r.priority) || "a priority"; };
+const cName = r => { const c = findC(r); return c ? c.title : sv(r.chapter) || "a chapter"; };
+const has = (r, k) => r[k] !== undefined && r[k] !== null;
+const OPS = {
+  addStep:   { say: r=>[`New step · ${pName(r)}`, sv(r.text) + (r.first ? " (as the next step)" : "")], ok: r=>findP(r) && sv(r.text),
+               run: r=>{ const p = findP(r); r.first ? p.queue.unshift(sv(r.text)) : p.queue.push(sv(r.text)); } },
+  doneStep:  { say: r=>{ const p = findP(r); return [`Done · ${pName(r)}`, sv(r.text) || (p && p.queue[0]) || ""]; },
+               ok: r=>{ const p = findP(r); return p && (r.text ? p.queue.includes(sv(r.text)) : p.queue.length); },
+               run: r=>{ const p = findP(r), i = r.text ? p.queue.indexOf(sv(r.text)) : 0, t = p.queue.splice(i, 1)[0];
+                 state.done.push({id:uid(), pid:p.id, ptitle:p.title, colour:p.colour, text:t, date:Date.now()}); } },
+  editStep:  { say: r=>[`Reword step · ${pName(r)}`, `${sv(r.from)} → ${sv(r.to)}`], ok: r=>{ const p = findP(r); return p && sv(r.to) && p.queue.includes(sv(r.from)); },
+               run: r=>{ const p = findP(r); p.queue[p.queue.indexOf(sv(r.from))] = sv(r.to); } },
+  removeStep:{ say: r=>[`Remove step · ${pName(r)}`, sv(r.text)], ok: r=>{ const p = findP(r); return p && p.queue.includes(sv(r.text)); },
+               run: r=>{ const p = findP(r); p.queue.splice(p.queue.indexOf(sv(r.text)), 1); } },
+  makeNext:  { say: r=>[`Make next step · ${pName(r)}`, sv(r.text)], ok: r=>{ const p = findP(r); return p && p.queue.includes(sv(r.text)); },
+               run: r=>{ const p = findP(r); p.queue.splice(p.queue.indexOf(sv(r.text)), 1); p.queue.unshift(sv(r.text)); } },
+  addPriority:{ say: r=>["New priority", sv(r.title) + (r.why ? " — " + sv(r.why) : "")], ok: r=>sv(r.title),
+               run: r=>{ state.priorities.push({id:uid(), title:sv(r.title), why:sv(r.why), colour:"slate", queue:[]}); } },
+  editPriority:{ say: r=>[`Edit priority · ${pName(r)}`, [has(r,"title")?"Title: "+sv(r.title):"", has(r,"why")?"Why: "+sv(r.why):""].filter(Boolean).join(" · ")],
+               ok: r=>findP(r) && (sv(r.title) || has(r,"why")),
+               run: r=>{ const p = findP(r); if (sv(r.title)) p.title = sv(r.title); if (has(r,"why")) p.why = sv(r.why); } },
+  addChapter:{ say: r=>["New chapter", `${sv(r.title)} · ${sv(r.month)}${r.maybe?" (maybe)":""}`], ok: r=>sv(r.title) && /^\d{4}-\d{2}$/.test(sv(r.month)),
+               run: r=>{ state.chapters.push({id:uid(), title:sv(r.title), month:sv(r.month), day:Number(r.day)||null, note:sv(r.note), colour:"slate", maybe:!!r.maybe, moments:[]}); } },
+  editChapter:{ say: r=>[`Edit chapter · ${cName(r)}`, ["title","month","day","note","maybe"].filter(k=>has(r,k)).map(k=>k+": "+sv(r[k])).join(" · ")],
+               ok: r=>findC(r) && (!has(r,"month") || /^\d{4}-\d{2}$/.test(sv(r.month))),
+               run: r=>{ const c = findC(r); if (sv(r.title)) c.title = sv(r.title); if (has(r,"month")) c.month = sv(r.month);
+                 if (has(r,"day")) c.day = Number(r.day)||null; if (has(r,"note")) c.note = sv(r.note); if (has(r,"maybe")) c.maybe = !!r.maybe; } },
+  addMoment: { say: r=>[`New moment · ${cName(r)}`, `${sv(r.title)} · ${okDate(r.date)?momentDay({date:sv(r.date)}):sv(r.date)}${okTime(r.time)?" "+timeLabel(sv(r.time)):""}`],
+               ok: r=>findC(r) && sv(r.title) && okDate(r.date),
+               run: r=>{ const c = findC(r), mo = {id:uid(), title:sv(r.title), date:sv(r.date), time:okTime(r.time)?sv(r.time):"", note:sv(r.note), gcal:"", gcalCal:"", hidden:!!r.hidden};
+                 c.moments.push(mo); return () => { if (gcalOn() && !mo.hidden) gcalInsert(mo, c); }; } },
+  editMoment:{ say: r=>{ const m = findM(r); return [`Edit moment · ${cName(r)}`, (m ? m.title + ": " : "") + ["title","date","time","note","hidden"].filter(k=>has(r,k)).map(k=>k+" "+sv(r[k])).join(" · ")]; },
+               ok: r=>findM(r) && (!has(r,"date") || okDate(r.date)) && (!sv(r.time) || okTime(r.time)),
+               run: r=>{ const m = findM(r), before = m.title + m.date + m.time;
+                 if (sv(r.title)) m.title = sv(r.title); if (has(r,"date")) m.date = sv(r.date); if (has(r,"time")) m.time = okTime(r.time) ? sv(r.time) : "";
+                 if (has(r,"note")) m.note = sv(r.note); if (has(r,"hidden")) m.hidden = !!r.hidden;
+                 return () => { if (gcalOn() && m.gcal && before !== m.title + m.date + m.time) gcalPatch(m); }; } },
+  removeMoment:{ say: r=>{ const m = findM(r); return [`Remove moment · ${cName(r)}`, m ? m.title + " · " + momentDay(m) : "(already gone)"]; }, ok: r=>findM(r),
+               run: r=>{ const c = findC(r); c.moments = c.moments.filter(m=>m.id!==r.mid); } },
+  note:      { say: r=>["Note from Claude", sv(r.text)], ok: ()=>true, run: ()=>{} }
+};
+const inboxOk = r => { const o = OPS[r.op]; try{ return !!(o && o.ok(r)); }catch(e){ return false; } };
+function inboxDrop(ids){
+  if (!sync.user || !inboxKey || !ids.length) return;
+  const up = {}; ids.forEach(id => up[id] = null);
+  sync.D.update(sync.D.ref(sync.db, "inbox/" + inboxKey), up).catch(syncFail);
+}
+function inboxApply(list){
+  const after = [];
+  list.forEach(r => { if (inboxOk(r)){ const f = OPS[r.op].run(r); if (typeof f === "function") after.push(f); } });
+  save(); after.forEach(f => f());
+}
+function inboxAccept(id){
+  const r = inbox.find(x=>x.id===id); if (!r) return;
+  if (!inboxOk(r)){ toast("That no longer fits your plan, so it was dismissed."); inboxDrop([id]); return; }
+  inboxApply([r]); inboxDrop([id]); toast(r.op === "note" ? "Note cleared." : "Change made.");
+}
+function inboxReject(id){ inboxDrop([id]); }
+function inboxAcceptAll(){
+  if (!inbox.length) return;
+  const list = inbox.slice(), n = list.filter(inboxOk).length;
+  inboxApply(list); inboxDrop(list.map(r=>r.id));
+  toast(n === list.length ? `${n} change${n>1?"s":""} made.` : `${n} made, ${list.length-n} dismissed (no longer fitted your plan).`);
+}
+function renderInbox(){
+  const box = document.getElementById("claudeBox"); if (!box) return;
+  box.hidden = !inbox.length; if (box.hidden) return;
+  document.getElementById("claudeAll").hidden = inbox.length < 2;
+  document.getElementById("claudeList").innerHTML = inbox.map(r=>{
+    const o = OPS[r.op], ok = inboxOk(r), [t, d] = o ? o.say(r) : ["Unknown suggestion", r.op];
+    return `<div class="peek-row" style="cursor:default;align-items:flex-start">
+      <span class="dot" style="margin-top:6px;background:var(--accent)"></span>
+      <div style="flex:1;min-width:0"><div class="pt">${esc(t)}</div><div class="ps">${esc(d)}</div>
+        ${r.why ? `<div class="sub">${esc(sv(r.why))}</div>` : ""}
+        ${ok ? "" : `<div class="sub">This no longer matches your plan.</div>`}
+        <div class="btn-row" style="margin-top:6px">${ok ? `<button class="btn" style="padding:7px 14px" onclick="inboxAccept('${esc(r.id)}')">${r.op==="note"?"Got it":"Accept"}</button>` : ""}
+          ${r.op==="note" && ok ? "" : `<button class="btn line" style="padding:7px 14px" onclick="inboxReject('${esc(r.id)}')">${ok?"Reject":"Dismiss"}</button>`}</div>
+      </div></div>`;
+  }).join("");
 }
 
 /* ============ Boot (after everything above is defined) ============ */

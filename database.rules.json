@@ -5,6 +5,25 @@
     "bigpicture": {
       ".read": "auth != null && auth.uid === 'pl5cKsXVzFQqr51F8WQLwmVQYY33'",
       ".write": "auth != null && auth.uid === 'pl5cKsXVzFQqr51F8WQLwmVQYY33'"
+    },
+    "share": {
+      "$key": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'pl5cKsXVzFQqr51F8WQLwmVQYY33'"
+      }
+    },
+    "inbox": {
+      "$key": {
+        ".read": "auth != null && auth.uid === 'pl5cKsXVzFQqr51F8WQLwmVQYY33'",
+        ".write": "auth != null && auth.uid === 'pl5cKsXVzFQqr51F8WQLwmVQYY33'",
+        "$id": {
+          ".write": "!data.exists() && newData.exists() && root.child('share').child($key).exists()",
+          ".validate": "newData.child('op').isString() && newData.child('op').val().length <= 20",
+          "$field": {
+            ".validate": "newData.isBoolean() || newData.isNumber() || (newData.isString() && newData.val().length <= 1000)"
+          }
+        }
+      }
     }
   }
 }
