@@ -250,7 +250,7 @@ nav button.active{color:var(--accent)}
 
 <script>
 /* ============ Version ============ */
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 
 /* ============ Firebase (Realtime Database, europe-west1) ============
    Sync stays off until apiKey and appId are filled in.
@@ -268,7 +268,7 @@ const FB_ON = !!(FB_CONFIG.apiKey && FB_CONFIG.appId);
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.0/';
 
 /* ============ Storage (prefixed: every app shares the github.io origin) ============ */
-const LS_STATE = 'bp-state', LS_PH = 'bp-photo-', LS_TAB = 'bp-tab', LS_DIRTY = 'bp-dirty', LS_BACKUP = 'bp-backup-day';
+const LS_STATE = 'bp-state', LS_PH = 'bp-photo-', LS_TAB = 'bp-tab', LS_DIRTY = 'bp-dirty', LS_BACKUP = 'bp-backup-day', LS_WAS_IN = 'bp-signed-in';
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } }
 function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
@@ -321,7 +321,7 @@ function toast(msg){ const t = document.getElementById("toast"); t.textContent =
 
 /* ============ Cloud sync ============
    Sign-in required. Read the cloud first; a fresh or cleared phone never overwrites it. */
-const sync = {A:null, D:null, auth:null, db:null, user:null, online:false, ready:false, starting:false, error:"", unsubs:[]};
+const sync = {A:null, D:null, auth:null, db:null, user:null, authKnown:false, online:false, ready:false, starting:false, error:"", unsubs:[]};
 const fbRef = p => sync.D.ref(sync.db, "bigpicture/" + p);
 function syncFail(err){
   const msg = String((err && (err.code || err.message)) || err || "unknown error");
@@ -339,13 +339,17 @@ async function syncLoad(){
   try{
     const [appM, authM, dbM] = await Promise.all([import(FB_SDK+"firebase-app.js"), import(FB_SDK+"firebase-auth.js"), import(FB_SDK+"firebase-database.js")]);
     const app = appM.initializeApp(FB_CONFIG);
-    sync.A = authM; sync.D = dbM; sync.auth = authM.getAuth(app); sync.db = dbM.getDatabase(app);
+    sync.A = authM; sync.D = dbM; sync.db = dbM.getDatabase(app);
+    // Stay signed in: keep the login on this device (IndexedDB, falling back to localStorage) until Sign out.
+    try{ sync.auth = authM.initializeAuth(app, {persistence:[authM.indexedDBLocalPersistence, authM.browserLocalPersistence]}); }
+    catch(e){ sync.auth = authM.getAuth(app); }
   }catch(err){ sync.starting = false; sync.loadErr = String((err && err.message) || err); syncStatus(); return; } // offline at launch: retried on 'online'
   sync.starting = false;
   sync.D.onValue(sync.D.ref(sync.db, ".info/connected"), s => { sync.online = !!s.val(); syncStatus(); if (sync.online) syncPush(); });
   sync.A.onAuthStateChanged(sync.auth, user => {
     sync.unsubs.forEach(u=>u()); sync.unsubs = []; inboxListen("");
-    sync.user = user; sync.ready = false; sync.error = "";
+    sync.user = user; sync.authKnown = true; sync.ready = false; sync.error = "";
+    if (user) lsSet(LS_WAS_IN, "1"); else lsDel(LS_WAS_IN);
     if (user){
       sync.unsubs.push(sync.D.onValue(fbRef("data"), snap => onRemote(snap.val()), syncFail));
       const onPh = s => { const d = s.val() && s.val().data; if (!d) return; photos[s.key] = d; lsSet(LS_PH+s.key, d); setTimeout(render,0); };
@@ -396,7 +400,12 @@ function cloudPhoto(id, data){
   (data === null ? sync.D.remove(ref) : sync.D.set(ref, {data})).catch(syncFail);
 }
 
-function syncMode(){ return !FB_ON ? "none" : sync.user ? "in" : "out"; }
+// "wait": signed in last time, Firebase still restoring the login (or offline). Don't show the sign-in form meanwhile.
+function syncMode(){
+  if (!FB_ON) return "none";
+  if (sync.user) return "in";
+  return !sync.authKnown && lsGet(LS_WAS_IN) === "1" ? "wait" : "out";
+}
 function syncLabel(){
   if (sync.error) return {txt:"Problem: " + sync.error + ". Tap Retry, or check the Firebase rules.", cls:"err"};
   if (!sync.db) return {txt: sync.starting ? "Connecting…" : "Offline. Changes are kept on this phone.", cls:"busy"};
@@ -407,7 +416,7 @@ function syncLabel(){
 }
 function syncStatus(){
   const dot = document.getElementById("sync-dot"), mode = syncMode();
-  if (dot){ dot.hidden = mode === "none"; dot.className = "sync-dot " + (mode === "out" ? "off" : syncLabel().cls); }
+  if (dot){ dot.hidden = mode === "none"; dot.className = "sync-dot " + (mode === "out" ? "off" : mode === "wait" ? "busy" : syncLabel().cls); }
   const box = document.getElementById("sync-box");
   // Don't rebuild the sign-in form while it's showing: that wiped what was typed and any error message.
   if (box && !(mode === "out" && box.dataset.mode === "out")){ box.innerHTML = syncBoxInner(); box.dataset.mode = mode; }
@@ -416,6 +425,8 @@ function syncStatus(){
 function syncBoxInner(){
   const mode = syncMode();
   if (mode === "none") return `<span class="legend">Cloud sync</span><p class="sub" style="margin:0">Not set up yet: saved on this phone only. Export a backup now and then.</p>`;
+  if (mode === "wait") return `<span class="legend">Cloud sync</span>
+    <p class="sync-line"><span class="sync-dot busy"></span>${sync.starting || sync.db ? "Signing you back in…" : "Offline. You're still signed in: changes are kept on this phone and upload when you're back online."}</p>`;
   if (mode === "out") return `<span class="legend">Cloud sync</span>
     <p class="sub" style="margin:0 0 8px">Sign in to sync between devices. Until then it's saved on this phone only.</p>
     <div class="f"><input type="email" id="sync-email" placeholder="Email" autocomplete="username" inputmode="email">
@@ -855,10 +866,11 @@ function exportPlan(){
 const GOOGLE_CLIENT_ID = "1051777205225-upd3k4k6ouibb75p8ekba5m3pkrig2ct.apps.googleusercontent.com";
 const GCAL_SCOPES = "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events";
 const GCAL_API = "https://www.googleapis.com/calendar/v3";
-const LS_GCAL_ON = "bp-gcal-on", LS_GCAL_CACHE = "bp-gcal-cache", SS_GCAL_TOK = "bp-gcal-token";
+const LS_GCAL_ON = "bp-gcal-on", LS_GCAL_CACHE = "bp-gcal-cache", LS_GCAL_TOK = "bp-gcal-token", LS_GCAL_HINT = "bp-gcal-hint";
 const gcal = {token:null, exp:0, cals:[], events:[], fetchedAt:0, busy:false, error:""};
 try{ const c = JSON.parse(lsGet(LS_GCAL_CACHE)); if (c){ gcal.cals = c.cals||[]; gcal.events = c.events||[]; gcal.fetchedAt = c.at||0; } }catch(e){}
-try{ const t = JSON.parse(sessionStorage.getItem(SS_GCAL_TOK)); if (t && t.exp > Date.now()+60000){ gcal.token = t.token; gcal.exp = t.exp; } }catch(e){}
+// Token kept in localStorage so closing and reopening the app within the hour doesn't ask again.
+try{ const t = JSON.parse(lsGet(LS_GCAL_TOK) || sessionStorage.getItem(LS_GCAL_TOK)); if (t && t.exp > Date.now()+60000){ gcal.token = t.token; gcal.exp = t.exp; } }catch(e){}
 const gcalOn = () => !!GOOGLE_CLIENT_ID && lsGet(LS_GCAL_ON) === "1";
 const gcalWriteName = () => { const c = gcal.cals.find(x=>x.id===state.settings.gcalWrite); return c ? c.name : ""; };
 
@@ -874,11 +886,11 @@ function loadGis(){
 function gcalToken(){
   if (gcal.token && gcal.exp > Date.now()+60000) return Promise.resolve(gcal.token);
   return loadGis().then(()=> new Promise((res, rej)=>{
-    const client = google.accounts.oauth2.initTokenClient({client_id:GOOGLE_CLIENT_ID, scope:GCAL_SCOPES,
+    const client = google.accounts.oauth2.initTokenClient({client_id:GOOGLE_CLIENT_ID, scope:GCAL_SCOPES, hint: lsGet(LS_GCAL_HINT) || undefined,
       callback: r => {
         if (r.error){ rej(new Error(r.error_description || r.error)); return; }
         gcal.token = r.access_token; gcal.exp = Date.now() + (Number(r.expires_in)||3600)*1000;
-        try{ sessionStorage.setItem(SS_GCAL_TOK, JSON.stringify({token:gcal.token, exp:gcal.exp})); }catch(e){}
+        lsSet(LS_GCAL_TOK, JSON.stringify({token:gcal.token, exp:gcal.exp}));
         lsSet(LS_GCAL_ON, "1"); res(gcal.token);
       },
       error_callback: e => rej(new Error(e && e.type === "popup_closed" ? "Google sign-in was closed." : (e && (e.message || e.type)) || "Google sign-in failed."))});
@@ -888,7 +900,7 @@ function gcalToken(){
 async function gapi(path, opts){
   const tok = await gcalToken();
   const r = await fetch(GCAL_API + path, {...(opts||{}), headers:{Authorization:"Bearer " + tok, "Content-Type":"application/json"}});
-  if (r.status === 401){ gcal.token = null; try{ sessionStorage.removeItem(SS_GCAL_TOK); }catch(e){} throw new Error("Google sign-in expired. Tap Check again."); }
+  if (r.status === 401){ gcal.token = null; lsDel(LS_GCAL_TOK); throw new Error("Google sign-in expired. Tap Check again."); }
   if (!r.ok){ let m = "HTTP " + r.status; try{ const j = await r.json(); m = (j.error && j.error.message) || m; }catch(e){} throw new Error(m); }
   return r.status === 204 ? null : r.json();
 }
@@ -911,6 +923,7 @@ async function gcalCheck(){
   try{
     const cl = await gapi("/users/me/calendarList?maxResults=250");
     gcal.cals = (cl.items||[]).map(c=>({id:c.id, name:c.summaryOverride || c.summary, primary:!!c.primary, write:/owner|writer/.test(c.accessRole), colour:c.backgroundColor}));
+    { const pc = gcal.cals.find(c=>c.primary); if (pc && /@/.test(pc.id)) lsSet(LS_GCAL_HINT, pc.id); }   // skip the account picker next time
     if (!state.settings.gcalRead.length){   // first connect: read your own calendar and the shared family one; add to the family one
       const fam = gcal.cals.find(c=>/family/i.test(c.name) && c.write);
       state.settings.gcalRead = gcal.cals.filter(c=>c.primary || c === fam).map(c=>c.id);
@@ -1048,7 +1061,7 @@ function gcalToggleRead(i, on){
 }
 function gcalDisconnect(){
   try{ if (gcal.token && window.google && google.accounts) google.accounts.oauth2.revoke(gcal.token, ()=>{}); }catch(e){}
-  lsDel(LS_GCAL_ON); lsDel(LS_GCAL_CACHE); try{ sessionStorage.removeItem(SS_GCAL_TOK); }catch(e){}
+  lsDel(LS_GCAL_ON); lsDel(LS_GCAL_CACHE); lsDel(LS_GCAL_TOK); lsDel(LS_GCAL_HINT);
   Object.assign(gcal, {token:null, exp:0, cals:[], events:[], fetchedAt:0, error:""});
   gcalBoxRefresh(); setTimeout(render, 0); toast("Google Calendar disconnected.");
 }

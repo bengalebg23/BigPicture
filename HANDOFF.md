@@ -1,7 +1,7 @@
 # Big Picture — HANDOFF
 
 A place to step back from the day-to-day: the year in chapters, three or four priorities with one small step each, and a look back at what's moved.
-Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.6.0**
+Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.6.1**
 
 ## Architecture
 - Single-file PWA at the repo root: `index.html` + `sw.js` + `manifest.json` (no `id`) + `icon-192.png` / `icon-512.png`. No build step.
@@ -36,8 +36,13 @@ Colours: teal, lake, terracotta, forest, plum, gold, rose, slate.
 - ⋯ menu shows the signed-in User ID with a Copy button (for the rules).
 - Errors show as a toast and in the menu with Retry. Status dot on the ⋯ button (green synced, amber busy/offline, red problem, hollow signed out).
 
+## Staying signed in (v0.6.1)
+- Firebase auth is set up with `initializeAuth` and explicit local persistence (IndexedDB, then localStorage), so the login lasts until Sign out.
+- `bp-signed-in` remembers a past sign-in. While Firebase restores it (or the phone is offline) the menu shows "Signing you back in…" / "still signed in" instead of the sign-in form (sync mode `wait`), so it no longer looks logged out on open.
+- Google Calendar token is now kept in localStorage (`bp-gcal-token`), so reopening within the hour doesn't ask again. After that Google still needs one tap (no server, so no refresh tokens), but `bp-gcal-hint` (primary calendar email) skips the account picker.
+
 ## Google Calendar (v0.4.0)
-- The app talks to Google Calendar itself: Google Identity Services token client (`accounts.google.com/gsi/client`, loaded on demand), scopes `calendar.calendarlist.readonly` + `calendar.events`. No server, no refresh tokens: an access token lasts an hour and is kept in sessionStorage; a new one needs a tap (popup).
+- The app talks to Google Calendar itself: Google Identity Services token client (`accounts.google.com/gsi/client`, loaded on demand), scopes `calendar.calendarlist.readonly` + `calendar.events`. No server, no refresh tokens: an access token lasts an hour and is kept in localStorage (since v0.6.1); a new one needs a tap (popup).
 - `GOOGLE_CLIENT_ID` in `index.html`: OAuth Web client in Google Cloud project `bigpicture-90857`, authorised JS origin `https://bengalebg23.github.io`. Consent screen in Testing with Ben's Google account as a test user.
 - ⋯ menu → Connect. First connect reads the primary calendar + the writable "Family" calendar and adds new moments to Family. Both choices editable in the menu, stored in `state.settings` (synced).
 - **From your calendar** (Year screen): one-off events in the next 120 days that aren't linked to a moment or ignored. Repeating events and the "Big Picture:" reminder are left out. Tap to file into a chapter (date-fitting chapters first), make a new chapter, or mark "Not big picture" (`state.ignored`).
