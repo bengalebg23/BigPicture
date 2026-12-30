@@ -320,7 +320,7 @@ nav button.active{color:var(--accent)}
 
 <script>
 /* ============ Version ============ */
-const VERSION = '0.7.0';
+const VERSION = '0.8.0';
 
 /* ============ Firebase (Realtime Database, europe-west1) ============
    Sync stays off until apiKey and appId are filled in.
@@ -354,7 +354,7 @@ const grad = c => { const p = COLOURS[c]||COLOURS.teal; return `linear-gradient(
 /* ============ State ============
    No personal data in this file: the repo is public. Start empty; import a plan from the ⋯ menu. */
 const uid = () => Math.random().toString(36).slice(2,10);
-const EMPTY = () => ({chapters:[], priorities:[], done:[], settings:{gcalRead:[], gcalDay:[], gcalWrite:"", shareKey:""}, ignored:[], updated:0});
+const EMPTY = () => ({chapters:[], priorities:[], done:[], settings:{gcalRead:[], gcalDay:[], gcalWrite:"", shareKey:""}, ignored:[], chorePlan:{}, updated:0});
 function normalise(r){
   r = r && typeof r === "object" ? r : {};
   const arr = v => Array.isArray(v) ? v.filter(x=>x!=null) : (v && typeof v==="object" ? Object.values(v) : []);
@@ -369,6 +369,8 @@ function normalise(r){
     settings: {gcalRead: arr(r.settings && r.settings.gcalRead).map(String), gcalDay: arr(r.settings && r.settings.gcalDay).map(String), gcalWrite: String((r.settings && r.settings.gcalWrite) || ""),
       shareKey: /^[a-z0-9]{20,64}$/.test((r.settings && r.settings.shareKey) || "") ? r.settings.shareKey : ""},
     ignored: arr(r.ignored).map(String).slice(-500),
+    chorePlan: Object.fromEntries(Object.entries(r.chorePlan && typeof r.chorePlan === "object" ? r.chorePlan : {})
+      .filter(([k,v])=>/^[\w-]{1,80}$/.test(k) && v && /^\d{4}-\d{2}-\d{2}$/.test(v.date)).map(([k,v])=>[k, {date:v.date, after:String(v.after||"")}])),
     updated: Number(r.updated)||0
   };
 }
@@ -1446,12 +1448,20 @@ function choreList(){
   Object.values(ledger.custom).forEach(t=>{ if (t && t.id && t.label && !all.some(x=>x.id===t.id)) all.push({id:String(t.id), group:String(t.group||"Chore"), label:String(t.label), every:Number(t.cadence)||14}); });
   return all.map(t=>{
     const dates = Object.values(ledger.history[t.id] || {}).filter(isIso).sort(), last = dates[dates.length-1] || "", every = Number(ledger.cadence[t.id]) || t.every;
-    return {...t, dates, last, due: last ? addDays(last, every) : ""};
+    const pl = state.chorePlan[t.id];   // a plan is used up once the chore has been done since it was made
+    return {...t, every, dates, last, due: last ? addDays(last, every) : "", plan: pl && last <= pl.after ? pl.date : ""};
   });
 }
-function choreToggle(id){
+// The day a chore is planned for lives in this app's own plan (state.chorePlan), so the Chores app is untouched.
+function planChore(id, date){
+  const list = choreList(), c = list.find(x=>x.id===id); if (!c) return;
+  if (!/^[\w-]{1,80}$/.test(id)){ toast("That chore can't be planned."); return; }
+  Object.keys(state.chorePlan).forEach(k=>{ const o = list.find(x=>x.id===k); if (o && !o.plan) delete state.chorePlan[k]; });   // clear used-up plans
+  if (date) state.chorePlan[id] = {date, after:c.last}; else delete state.chorePlan[id];
+  save();
+}
+function choreToggle(id, day){
   if (!ledgerReady()) return;
-  const day = isoD(today0());
   ledger.D.runTransaction(ledger.D.ref(ledger.db, "history/" + id), cur => {
     const a = Object.values(cur || {}); return a.includes(day) ? a.filter(d=>d!==day) : [...a, day].sort();
   }).catch(ledgerFail);
@@ -1493,20 +1503,22 @@ function renderMonth(){
   document.getElementById("moTitle").textContent = first.toLocaleDateString("en-GB",{month:"long"});
   document.getElementById("moSub").textContent = String(y);
   const items = datedItems(false).filter(x=>x.date <= last && x.end >= start), jobs = todoList().filter(t=>!t.done && t.date >= start && t.date <= last);
+  const chores = choreList().filter(c=>c.plan >= start && c.plan <= last);
   const g = new Date(first); g.setDate(1 - (first.getDay()+6)%7);
   let html = ["M","T","W","T","F","S","S"].map(d=>`<div class="wd">${d}</div>`).join("");
   for (let i = 0; i < 42; i++){
     const iso = isoD(g), out = iso < start || iso > last;
     if (i && i % 7 === 0 && iso > last) break;
     const dots = out ? [] : items.filter(x=>x.date <= iso && x.end >= iso).map(x=>x.colour);
-    if (!out && jobs.some(t=>t.date === iso)) dots.unshift("var(--accent)");
+    if (!out && (jobs.some(t=>t.date === iso) || chores.some(c=>c.plan === iso))) dots.unshift("var(--accent)");
     html += `<button class="d ${out?"out":""} ${iso===now?"today":iso<now?"past":""}" onclick="openDay('${iso}')" aria-label="${esc(momentDay({date:iso}))}${dots.length?", "+dots.length+" on":""}">${g.getDate()}<span class="ds">${dots.slice(0,4).map(c=>`<i style="background:${esc(c)}"></i>`).join("")}</span></button>`;
     g.setDate(g.getDate()+1);
   }
   document.getElementById("moGrid").innerHTML = html;
   const chs = state.chapters.filter(c=>monthKey(chStart(c)) <= curMonth && curMonth <= monthKey(chEnd(c)));
   const rows = [...items.map(x=>({d:x.date < start ? start : x.date, h:itemRow(x, dayNo(x.date))})),
-    ...jobs.map(t=>({d:t.date, h:`<div class="peek-row" onclick="openDay('${t.date}')"><span class="tm">${esc(dayNo(t.date))}</span><span class="dot" style="background:var(--accent)"></span><div style="flex:1;min-width:0"><div class="ps">${esc(t.text)}</div><div class="sub">To do</div></div></div>`}))]
+    ...jobs.map(t=>({d:t.date, h:`<div class="peek-row" onclick="openDay('${t.date}')"><span class="tm">${esc(dayNo(t.date))}</span><span class="dot" style="background:var(--accent)"></span><div style="flex:1;min-width:0"><div class="ps">${esc(t.text)}</div><div class="sub">To do</div></div></div>`})),
+    ...chores.map(c=>({d:c.plan, h:`<div class="peek-row" onclick="openDay('${c.plan}')"><span class="tm">${esc(dayNo(c.plan))}</span><span class="dot" style="background:var(--accent)"></span><div style="flex:1;min-width:0"><div class="ps">${esc(c.group)}: ${esc(c.label)}</div><div class="sub">Chore</div></div></div>`}))]
     .sort((a,b)=>a.d.localeCompare(b.d));
   const loose = todoList().filter(t=>!t.done && !t.date).length;
   document.getElementById("moBody").innerHTML =
@@ -1524,11 +1536,13 @@ function todoRow(t, now){
     <div style="flex:1;min-width:0"><div class="ps">${esc(t.text)}</div>${!t.done && t.date && t.date < now ? `<div class="sub late">From ${esc(momentDay(t))}</div>` : ""}</div>${chip}</div>`;
 }
 function choreRow(c, now){
-  const done = c.dates.includes(curDay), late = c.due && c.due < curDay ? daysApart(c.due, curDay) : 0;
-  return `<div class="peek-row ${done?"done":""}" style="cursor:default" data-chore="${esc(c.id)}">
-    ${curDay === now ? `<button class="cb ${done?"on":""}" data-act="chore" aria-label="${done?"Mark not done":"Mark done"}">${TICK}</button>` : `<span class="dot" style="background:${done?"var(--ok)":"var(--busy)"}"></span>`}
-    <div style="flex:1;min-width:0"><div class="ps">${esc(c.group)}: ${esc(c.label)}</div></div>
-    ${done ? "" : `<span class="sub ${late?"late":""}">${!c.last ? "never done" : late ? late + "d over" : "due"}</span>`}</div>`;
+  const done = c.dates.includes(curDay), late = c.due && c.due < now ? daysApart(c.due, now) : 0;
+  const status = !c.last ? "Never done" : late ? late + (late > 1 ? " days" : " day") + " overdue" : c.due === now ? "Due today" : "Due " + momentDay({date:c.due});
+  const carried = c.plan && c.plan < now && curDay === now;
+  const chip = done || c.plan ? "" : `<button class="chip-btn" data-act="planchore">+ ${curDay===now ? "Today" : esc(dayNo(curDay))}</button>`;
+  return `<div class="peek-row ${done?"done":""}" data-chore="${esc(c.id)}">
+    ${curDay <= now ? `<button class="cb ${done?"on":""}" data-act="chore" aria-label="${done?"Mark not done":"Mark done"}">${TICK}</button>` : `<span class="dot" style="background:var(--accent)"></span>`}
+    <div style="flex:1;min-width:0"><div class="ps">${esc(c.group)}: ${esc(c.label)}</div>${done ? "" : `<div class="sub ${carried || late ? "late" : ""}">${carried ? "From " + esc(momentDay({date:c.plan})) : esc(status)}</div>`}</div>${chip}</div>`;
 }
 function renderDay(){
   const now = isoD(today0()), d = parseD(curDay), n = daysApart(now, curDay);
@@ -1551,18 +1565,26 @@ function renderDay(){
     + (loose.length && n >= 0 ? `<div class="sec-h"><h2>No day yet</h2><span class="sub">${loose.length}</span></div><div class="peek">${loose.map(t=>todoRow(t, now)).join("")}</div>` : "");
 
   const ch = choreList(), doneCh = ch.filter(c=>c.dates.includes(curDay));
-  const dueCh = n < 0 ? [] : ch.filter(c=>c.due && !doneCh.includes(c) && (n === 0 ? c.due <= curDay && daysApart(c.due, curDay) <= 3 : c.due === curDay));
-  const over = n === 0 ? ch.filter(c=>!doneCh.includes(c) && (!c.last || (c.due < curDay && !dueCh.includes(c)))).sort((a,b)=>(a.due||"9").localeCompare(b.due||"9")) : [];
-  const wasOpen = !!document.querySelector("#dyChores details[open]");
-  const body = calChores.map(x=>itemRow(x, x.time ? timeLabel(x.time) : "All day")).join("") + dueCh.concat(doneCh).map(c=>choreRow(c, now)).join("");
+  const mineCh = ch.filter(c=>!doneCh.includes(c) && c.plan && (c.plan === curDay || (n === 0 && c.plan < now)));
+  // Still to plan: due by the day shown. Just due first, then the most overdue, then never done.
+  const rank = c => !c.last ? 2 : daysApart(c.due, curDay) > 3 ? 1 : 0;
+  const free = n < 0 ? [] : ch.filter(c=>!doneCh.includes(c) && !c.plan);
+  const toPlan = free.filter(c=>!c.last || c.due <= curDay).sort((x,y)=>rank(x)-rank(y) || x.due.localeCompare(y.due));
+  const later = free.filter(c=>c.last && c.due > curDay).sort((x,y)=>x.due.localeCompare(y.due));
+  const wasOpen = [...document.querySelectorAll("#dyChores details[open]")].map(x=>x.id);
+  const rows = l => l.map(c=>choreRow(c, now)).join("");
+  const fold = (id, label, l) => l.length ? `<details id="${id}" ${wasOpen.includes(id)?"open":""}><summary>${label}</summary>${rows(l)}</details>` : "";
+  const body = calChores.map(x=>itemRow(x, x.time ? timeLabel(x.time) : "All day")).join("") + rows(mineCh.concat(doneCh));
   document.getElementById("dyChores").innerHTML = `<div class="sec-h"><h2>Chores</h2><a class="link" style="text-decoration:none" href="../Chores/">Open Chores →</a></div>
-    <div class="peek">${body || `<div class="empty">${n < 0 ? "No chores logged." : ledger.history ? "No chores due." : "Waiting for the Chores list…"}</div>`}
-    ${over.length ? `<details ${wasOpen?"open":""}><summary>${over.length} overdue</summary>${over.map(c=>choreRow(c, now)).join("")}</details>` : ""}</div>`;
+    <div class="peek">${body || `<div class="empty">${!ledger.history ? "Waiting for the Chores list…" : n < 0 ? "No chores logged." : "No chores planned for this day" + (toPlan.length ? ". Pick from the list below." : ".")}</div>`}</div>`
+    + (free.length ? `<div class="sec-h"><h2>Chores to plan</h2><span class="sub">${toPlan.length || ""}</span></div>
+    <div class="peek">${rows(toPlan.slice(0, 6))}${fold("chMore", `${toPlan.length - 6} more due`, toPlan.slice(6))}${fold("chLater", `${later.length} not due yet`, later)}</div>` : "");
 }
 document.getElementById("s-day").addEventListener("click", ev=>{
   const row = ev.target.closest("[data-todo],[data-chore]"); if (!row) return;
   const b = ev.target.closest("[data-act]"), act = b ? b.dataset.act : "", id = row.dataset.todo;
-  if (act === "chore") return choreToggle(row.dataset.chore);
+  const cid = row.dataset.chore;
+  if (cid){ if (act === "chore") choreToggle(cid, curDay); else if (act === "planchore") planChore(cid, curDay); else editChore(cid); return; }
   if (!id) return;
   const t = todoList().find(x=>x.id===id); if (!t) return;
   if (act === "tick") todoUpdate(id, {done:!t.done, doneAt: t.done ? null : Date.now()});
@@ -1583,6 +1605,17 @@ function editTodo(t){
     <div class="acts"><button class="btn danger" onclick="todoDelete(editingTodo);closeSheet()">Delete</button>
       <div><button class="btn ghost" onclick="closeSheet()">Cancel</button><button class="btn" onclick="saveTodo()">Save</button></div></div>`);
 }
+let editingChore = "";
+function editChore(id){
+  const c = choreList().find(x=>x.id===id); if (!c) return;
+  editingChore = id;
+  openSheet(`<h2 style="margin-bottom:4px">${esc(c.group)}: ${esc(c.label)}</h2>
+    <div class="sub" style="margin-bottom:14px">Every ${c.every} days · ${c.last ? "last done " + esc(momentDay({date:c.last})) : "never done"}</div>
+    <div class="f"><label>Day (leave empty for no day yet)</label><input type="date" id="chD" value="${c.plan}"></div>
+    ${c.plan ? `<button class="btn line" onclick="document.getElementById('chD').value=''">Take off this day</button>` : ""}
+    <div class="acts"><span></span><div><button class="btn ghost" onclick="closeSheet()">Cancel</button><button class="btn" onclick="saveChore()">Save</button></div></div>`);
+}
+function saveChore(){ const d = document.getElementById("chD").value; planChore(editingChore, isIso(d) ? d : ""); closeSheet(); }
 function saveTodo(){
   const v = document.getElementById("tT").value.trim(), d = document.getElementById("tD").value; if (!v) return;
   todoUpdate(editingTodo, {text:v, date:isIso(d) ? d : null}); closeSheet();

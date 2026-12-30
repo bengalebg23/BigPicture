@@ -1,7 +1,7 @@
 # Big Picture — HANDOFF
 
 A place to step back from the day-to-day: the year in chapters, three or four priorities with one small step each, and a look back at what's moved.
-Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.7.0**
+Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.8.0**
 
 ## Architecture
 - Single-file PWA at the repo root: `index.html` + `sw.js` + `manifest.json` (no `id`) + `icon-192.png` / `icon-512.png`. No build step.
@@ -22,13 +22,14 @@ Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.7.0**
 - The Plan tab (was Year) has a Big picture / Month / Day switch; `planTab` remembers the last one used. `bp-tab` can now also be `month` or `day`.
 - **Big picture**: the Year screen, unchanged. Hidden moments stay out.
 - **Month**: calendar grid with dots (tap a day to open it), chapters running that month, then dated things: moments (hidden ones faded), one-off calendar events, to-dos with a day. Repeating events left out.
-- **Day**: week strip; On the day (moments + all calendar events, repeating included); To do (that day's, plus unfinished earlier ones when looking at today); No day yet (undated to-dos, chip plans them for the day shown); Chores (events from a calendar named "Chores", chores due from the Chores app, overdue folded away). Chores can be ticked on today only.
+- **Day**: week strip; On the day (moments + all calendar events, repeating included); To do (that day's, plus unfinished earlier ones when looking at today); No day yet (undated to-dos, chip plans them for the day shown); Chores (events from a calendar named "Chores", chores planned for that day, chores logged that day); Chores to plan (v0.8.0: due by the day shown, chip plans them for it; not-due-yet ones folded). Tap a chore to change or clear its day. Unfinished planned chores carry over to today. Chores can be ticked on today or an earlier day, which logs that day. Planned chores also show in Month.
 - `datedItems(repeats)` merges moments and calendar events, skipping events already linked to a moment.
 
 ## To-dos and chores (v0.7.0)
 - Read live from the House Ledger project (`house-ledger-26622`, second Firebase app named `house-ledger`, no sign-in): `todos`, `history`, `customTasks`, `cadence`. Same list as Home Dashboard, not a copy. Cached in `bp-ledger`.
 - Big Picture adds an optional `date` (YYYY-MM-DD) to a to-do. Home Dashboard ignores it but keeps it when ticking.
 - No writes until the live list has been read. Chore ticks are a transaction on `history/<id>`.
+- `state.chorePlan` (v0.8.0) = `{choreId: {date, after}}`, kept in Big Picture's own synced plan, not in House Ledger. `after` is the last-done date when it was planned: once the chore has a later date in `history`, wherever it was ticked, the plan is used up.
 - `CHORES` is copied from Chores' DEFAULT_TASKS: change both together.
 - That database has open rules: escape everything from it and keep its ids out of inline handlers (use `data-` attributes and the delegated listener).
 
