@@ -126,6 +126,41 @@ h2{font-family:Fraunces,serif;font-weight:600;font-size:21px;margin:0}
 .burst{position:absolute;pointer-events:none;width:8px;height:8px;border-radius:50%;background:#fff;animation:burst .6s ease-out forwards}
 @keyframes burst{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
 
+/* ---- Year / Month / Day ---- */
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--line);border-radius:14px;padding:4px;margin:0 0 14px}
+.seg button{border:none;background:none;border-radius:11px;padding:9px 0;font-weight:600;font-size:14px;color:var(--muted);cursor:pointer}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.stepper{display:flex;gap:6px;flex:none}
+.stepper button{border:1px solid var(--line);background:var(--card);border-radius:12px;min-width:40px;height:40px;cursor:pointer;font-size:18px;line-height:1}
+.stepper .now{font-size:13px;font-weight:600;padding:0 12px}
+.mg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mg .wd{text-align:center;font-size:11px;font-weight:600;color:var(--muted);padding:2px 0}
+.mg .d{border:1px solid var(--line);background:var(--card);border-radius:12px;height:50px;padding:5px 2px 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;font-weight:600;font-size:14px;line-height:1.2}
+.mg .d.out{opacity:.35}
+.mg .d.past{color:var(--muted)}
+.mg .d.today{outline:2px solid var(--accent);outline-offset:-1px}
+.mg .ds{display:flex;gap:3px;height:6px}
+.mg .ds i{width:6px;height:6px;border-radius:50%}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:4px}
+.wk button{border:1px solid transparent;background:none;border-radius:12px;padding:6px 0;cursor:pointer;line-height:1.25;font-size:11px;color:var(--muted);font-weight:600}
+.wk b{display:block;font-family:Fraunces,serif;font-size:18px;color:var(--ink)}
+.wk .today{border-color:var(--accent)}
+.wk .on{background:var(--accent);color:var(--accent-ink)}
+.wk .on b{color:var(--accent-ink)}
+.peek-row.done .ps{text-decoration:line-through;color:var(--muted)}
+.peek-row .tm{width:58px;flex:none;font-size:13px;font-weight:600;color:var(--muted)}
+.peek-row.hid{opacity:.6}
+.cb{width:28px;height:28px;border-radius:9px;border:2px solid var(--muted);background:none;flex:none;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;color:#fff}
+.cb svg{opacity:0}
+.cb.on{background:var(--ok);border-color:var(--ok)}
+.cb.on svg{opacity:1}
+.chip-btn{border:none;font-size:12px;font-weight:600;color:var(--accent);background:var(--soft);padding:8px 11px;border-radius:999px;white-space:nowrap;flex:none;cursor:pointer}
+.add-row{display:flex;gap:8px;margin-bottom:10px}
+.add-row input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.late{color:var(--warm);font-weight:600}
+.peek details summary{padding:10px 0;cursor:pointer;font-weight:600;color:var(--muted);font-size:14px}
+.peek>*+details{border-top:1px solid var(--line)}
+
 /* ---- Look back ---- */
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
@@ -188,6 +223,7 @@ nav button.active{color:var(--accent)}
         <div><div class="sub" id="today"></div><h1>The year ahead</h1></div>
         <button class="menu-btn" onclick="openMenu()" aria-label="Menu">⋯<span class="sync-dot off" id="sync-dot" hidden></span></button>
       </header>
+      <div class="seg" role="tablist" aria-label="Level of detail"><button role="tab" aria-selected="true" class="on" onclick="go('year')">Big picture</button><button role="tab" aria-selected="false" onclick="go('month')">Month</button><button role="tab" aria-selected="false" onclick="go('day')">Day</button></div>
       <div class="ribbon" id="ribbon"></div>
       <div id="welcome"></div>
     </div>
@@ -199,6 +235,10 @@ nav button.active{color:var(--accent)}
       <div class="sec-h"><h2>From your calendar</h2><button class="link" id="calCheck" onclick="gcalCheck()">Check</button></div>
       <div class="peek" id="calList"></div>
     </div>
+    <div class="pad" id="goneBox" hidden>
+      <div class="sec-h"><h2>Gone from your calendar</h2><button class="link" id="goneAll" onclick="goneRemoveAll()">Remove all</button></div>
+      <div class="peek" id="goneList"></div>
+    </div>
     <div class="pad" id="claudeBox" hidden>
       <div class="sec-h"><h2>Suggested by Claude</h2><button class="link" id="claudeAll" onclick="inboxAcceptAll()">Accept all</button></div>
       <div class="peek" id="claudeList"></div>
@@ -208,6 +248,36 @@ nav button.active{color:var(--accent)}
     <div class="pad">
       <div class="sec-h"><h2>Next small steps</h2><button class="link" onclick="go('focus')">Focus →</button></div>
       <div class="peek" id="peek"></div>
+    </div>
+  </section>
+
+  <!-- ===== MONTH ===== -->
+  <section class="screen" id="s-month">
+    <div class="pad">
+      <header>
+        <div><div class="sub" id="moSub"></div><h1 id="moTitle"></h1></div>
+        <div class="stepper"><button onclick="stepMonth(-1)" aria-label="Previous month">‹</button><button class="now" onclick="stepMonth(0)">Now</button><button onclick="stepMonth(1)" aria-label="Next month">›</button></div>
+      </header>
+      <div class="seg" role="tablist" aria-label="Level of detail"><button role="tab" aria-selected="false" onclick="go('year')">Big picture</button><button role="tab" aria-selected="true" class="on" onclick="go('month')">Month</button><button role="tab" aria-selected="false" onclick="go('day')">Day</button></div>
+      <div class="mg" id="moGrid"></div>
+      <div id="moBody"></div>
+    </div>
+  </section>
+
+  <!-- ===== DAY ===== -->
+  <section class="screen" id="s-day">
+    <div class="pad">
+      <header>
+        <div><div class="sub" id="dySub"></div><h1 id="dyTitle"></h1></div>
+        <div class="stepper"><button onclick="stepDay(-1)" aria-label="Previous day">‹</button><button class="now" onclick="stepDay(0)">Today</button><button onclick="stepDay(1)" aria-label="Next day">›</button></div>
+      </header>
+      <div class="seg" role="tablist" aria-label="Level of detail"><button role="tab" aria-selected="false" onclick="go('year')">Big picture</button><button role="tab" aria-selected="false" onclick="go('month')">Month</button><button role="tab" aria-selected="true" class="on" onclick="go('day')">Day</button></div>
+      <div class="wk" id="dyWeek"></div>
+      <div id="dyPlan"></div>
+      <div class="sec-h"><h2>To do</h2><span class="sub" id="dyCount"></span></div>
+      <form class="add-row" id="todoForm" autocomplete="off"><input id="todoIn" type="text" maxlength="200" enterkeyhint="done" aria-label="Add a to-do"><button class="btn">Add</button></form>
+      <div id="dyTodos"></div>
+      <div id="dyChores"></div>
     </div>
   </section>
 
@@ -238,7 +308,7 @@ nav button.active{color:var(--accent)}
 </div>
 
 <nav><div class="in">
-  <button data-s="year" class="active" onclick="go('year')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Year</button>
+  <button data-s="year" class="active" onclick="go(planTab)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</button>
   <button data-s="focus" onclick="go('focus')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>Focus</button>
   <button data-s="back" onclick="go('back')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5M12 7v5l3 2"/></svg>Look back</button>
 </div></nav>
@@ -250,7 +320,7 @@ nav button.active{color:var(--accent)}
 
 <script>
 /* ============ Version ============ */
-const VERSION = '0.6.1';
+const VERSION = '0.7.0';
 
 /* ============ Firebase (Realtime Database, europe-west1) ============
    Sync stays off until apiKey and appId are filled in.
@@ -284,7 +354,7 @@ const grad = c => { const p = COLOURS[c]||COLOURS.teal; return `linear-gradient(
 /* ============ State ============
    No personal data in this file: the repo is public. Start empty; import a plan from the ⋯ menu. */
 const uid = () => Math.random().toString(36).slice(2,10);
-const EMPTY = () => ({chapters:[], priorities:[], done:[], settings:{gcalRead:[], gcalWrite:"", shareKey:""}, ignored:[], updated:0});
+const EMPTY = () => ({chapters:[], priorities:[], done:[], settings:{gcalRead:[], gcalDay:[], gcalWrite:"", shareKey:""}, ignored:[], updated:0});
 function normalise(r){
   r = r && typeof r === "object" ? r : {};
   const arr = v => Array.isArray(v) ? v.filter(x=>x!=null) : (v && typeof v==="object" ? Object.values(v) : []);
@@ -296,7 +366,7 @@ function normalise(r){
     priorities: arr(r.priorities).filter(p=>p && p.title).map(p=>({id:p.id||uid(), title:String(p.title), why:p.why||"",
       colour: COLOURS[p.colour]? p.colour : "teal", queue: arr(p.queue).map(String)})),
     done: arr(r.done).filter(d=>d && d.text),
-    settings: {gcalRead: arr(r.settings && r.settings.gcalRead).map(String), gcalWrite: String((r.settings && r.settings.gcalWrite) || ""),
+    settings: {gcalRead: arr(r.settings && r.settings.gcalRead).map(String), gcalDay: arr(r.settings && r.settings.gcalDay).map(String), gcalWrite: String((r.settings && r.settings.gcalWrite) || ""),
       shareKey: /^[a-z0-9]{20,64}$/.test((r.settings && r.settings.shareKey) || "") ? r.settings.shareKey : ""},
     ignored: arr(r.ignored).map(String).slice(-500),
     updated: Number(r.updated)||0
@@ -529,7 +599,7 @@ const byDate = (a,b) => {
 /* ============ Render ============ */
 function render(){
   document.getElementById("today").innerHTML = esc(new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})) + `<span class="ver-tag">v${VERSION}</span>`;
-  renderWelcome(); renderRibbon(); renderNext(); renderCal(); renderInbox(); renderStrip(); renderPeek(); renderFocus(); renderBack();
+  renderWelcome(); renderRibbon(); renderNext(); renderCal(); renderInbox(); renderStrip(); renderPeek(); renderFocus(); renderBack(); renderGone(); renderMonth(); renderDay();
 }
 function renderWelcome(){
   document.getElementById("welcome").innerHTML = hasContent(state) ? "" :
@@ -644,9 +714,11 @@ function renderBack(){
 }
 
 /* ============ Actions ============ */
+let planTab = "year";   // which level the Plan tab opens at
 function go(s){
+  if (/^(year|month|day)$/.test(s)) planTab = s;
   document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active", x.id==="s-"+s));
-  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active", b.dataset.s===s));
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active", b.dataset.s===(s===planTab ? "year" : s)));
   window.scrollTo(0,0); lsSet(LS_TAB, s);
 }
 function tick(pid){
@@ -871,6 +943,9 @@ const gcal = {token:null, exp:0, cals:[], events:[], fetchedAt:0, busy:false, er
 try{ const c = JSON.parse(lsGet(LS_GCAL_CACHE)); if (c){ gcal.cals = c.cals||[]; gcal.events = c.events||[]; gcal.fetchedAt = c.at||0; } }catch(e){}
 // Token kept in localStorage so closing and reopening the app within the hour doesn't ask again.
 try{ const t = JSON.parse(lsGet(LS_GCAL_TOK) || sessionStorage.getItem(LS_GCAL_TOK)); if (t && t.exp > Date.now()+60000){ gcal.token = t.token; gcal.exp = t.exp; } }catch(e){}
+const GCAL_DAYS = 370, INBOX_DAYS = 120;
+// Calendars shown in Month and Day. Until Ben picks, that's every calendar he can write to (so not public holidays).
+const dayCals = () => state.settings.gcalDay.length ? state.settings.gcalDay : gcal.cals.filter(c=>c.write).map(c=>c.id);
 const gcalOn = () => !!GOOGLE_CLIENT_ID && lsGet(LS_GCAL_ON) === "1";
 const gcalWriteName = () => { const c = gcal.cals.find(x=>x.id===state.settings.gcalWrite); return c ? c.name : ""; };
 
@@ -930,17 +1005,22 @@ async function gcalCheck(){
       state.settings.gcalWrite = (fam || gcal.cals.find(c=>c.primary) || {}).id || "";
       save();
     }
-    const t0 = today0(), t1 = new Date(t0); t1.setDate(t1.getDate()+120);
+    const t0 = today0(), t1 = new Date(t0); t0.setDate(1); t1.setDate(t1.getDate()+GCAL_DAYS);   // whole of this month, then about a year on
     const q = `singleEvents=true&orderBy=startTime&maxResults=250&timeMin=${encodeURIComponent(t0.toISOString())}&timeMax=${encodeURIComponent(t1.toISOString())}`;
     const out = [];
-    for (const id of state.settings.gcalRead){
+    for (const id of new Set([...state.settings.gcalRead, ...dayCals()])){
       const cal = gcal.cals.find(c=>c.id===id); if (!cal) continue;
-      const res = await gapi(`/calendars/${encodeURIComponent(id)}/events?${q}`);
-      (res.items||[]).forEach(e=>{ const ev = toEv(e, cal); if (ev) out.push(ev); });
+      let page = "";
+      do {
+        const res = await gapi(`/calendars/${encodeURIComponent(id)}/events?${q}${page ? "&pageToken=" + encodeURIComponent(page) : ""}`);
+        (res.items||[]).forEach(e=>{ const ev = toEv(e, cal); if (ev) out.push(ev); });
+        page = res.nextPageToken || "";
+      } while (page);
     }
     gcal.events = out; gcal.fetchedAt = Date.now();
     lsSet(LS_GCAL_CACHE, JSON.stringify({cals:gcal.cals, events:gcal.events, at:gcal.fetchedAt}));
     gcalApplyLinked();
+    await gcalFindGone();
   }catch(e){ gcal.error = String((e && e.message) || e); toast("Google Calendar: " + gcal.error); }
   gcal.busy = false; setTimeout(render, 0); gcalBoxRefresh();
 }
@@ -954,10 +1034,45 @@ function gcalApplyLinked(){
   }));
   if (changed) save();
 }
+// Coming-up moments whose calendar event has been deleted. The list calls above only cover some calendars and dates,
+// so each missing one is looked up by itself: only a clear "cancelled" or "not found" counts as gone.
+const LS_GONE = "bp-gcal-gone";
+let gone = []; try{ gone = JSON.parse(lsGet(LS_GONE)) || []; }catch(e){}
+async function gcalFindGone(){
+  const have = new Set(gcal.events.map(e=>e.id)), found = [];
+  let moved = false;
+  for (const c of state.chapters) for (const m of c.moments){
+    if (!m.gcal || !m.gcalCal || momentPast(m) || have.has(m.gcal) || !gcal.cals.some(x=>x.id===m.gcalCal)) continue;
+    const tok = await gcalToken();
+    const res = await fetch(`${GCAL_API}/calendars/${encodeURIComponent(m.gcalCal)}/events/${encodeURIComponent(m.gcal)}`, {headers:{Authorization:"Bearer " + tok}});
+    if (res.status === 404 || res.status === 410){ found.push(m.id); continue; }
+    if (!res.ok) throw new Error("Couldn't check a linked event (HTTP " + res.status + ")");
+    const raw = await res.json();
+    if (raw.status === "cancelled"){ found.push(m.id); continue; }
+    const e = toEv(raw, gcal.cals.find(x=>x.id===m.gcalCal));
+    if (e && (m.title!==e.title || m.date!==e.date || m.time!==e.time)){ Object.assign(m, {title:e.title, date:e.date, time:e.time}); moved = true; }
+  }
+  gone = found; lsSet(LS_GONE, JSON.stringify(gone));
+  if (moved) save();
+}
+function goneItems(){ const out = []; state.chapters.forEach(c=>c.moments.forEach(m=>{ if (m.gcal && gone.includes(m.id) && !momentPast(m)) out.push({c, m}); })); return out; }
+function renderGone(){
+  const items = goneItems(); document.getElementById("goneBox").hidden = !items.length;
+  document.getElementById("goneAll").hidden = items.length < 2;
+  document.getElementById("goneList").innerHTML = items.map(({c,m})=>`<div class="peek-row" style="cursor:default">
+      <span class="dot" style="background:${COLOURS[c.colour][1]}"></span>
+      <div style="flex:1;min-width:0"><div class="pt">${esc(momentDay(m))} · ${esc(c.title)}</div><div class="ps">${esc(m.title)}</div></div>
+      <button class="chip-btn" onclick="goneKeep('${esc(m.id)}')">Keep</button><button class="chip-btn" onclick="goneRemove(['${esc(m.id)}'])">Remove</button></div>`).join("");
+}
+function goneRemove(ids){ state.chapters.forEach(c=>{ c.moments = c.moments.filter(m=>!ids.includes(m.id)); }); save(); toast(ids.length > 1 ? ids.length + " moments removed." : "Moment removed."); }
+function goneRemoveAll(){ goneRemove(goneItems().map(x=>x.m.id)); }
+function goneKeep(id){ state.chapters.forEach(c=>c.moments.forEach(m=>{ if (m.id===id){ m.gcal = ""; m.gcalCal = ""; } })); save(); }
 function gcalInbox(){
+  const from = isoD(today0()), lim = today0(); lim.setDate(lim.getDate()+INBOX_DAYS); const to = isoD(lim), read = state.settings.gcalRead;
   const linked = new Set(), ig = new Set(state.ignored), seen = new Set();
   state.chapters.forEach(c=>c.moments.forEach(m=>{ if (m.gcal) linked.add(m.gcal); }));
   return gcal.events.filter(e=>{
+    if (!read.includes(e.cal) || (e.endDate || e.date) < from || e.date > to) return false;
     if (e.recurring || /^Big Picture/i.test(e.title) || linked.has(e.id) || ig.has(e.id)) return false;
     const k = e.title.toLowerCase() + "|" + e.date; if (seen.has(k)) return false; seen.add(k); return true;
   }).sort((a,b)=> a.date.localeCompare(b.date) || (a.time||"").localeCompare(b.time||""));
@@ -1041,8 +1156,10 @@ function gcalBoxInner(){
   if (!gcalOn()) return head + `<p class="sub" style="margin:0 0 8px">Pull dated things from your calendars into chapters, and add new moments to your calendar.</p>${err}
     <button class="btn" onclick="gcalConnect()">Connect Google Calendar</button>`;
   const cals = gcal.cals;
-  return head + (cals.length ? `<p class="sub" style="margin:0 0 4px">Read from</p>
+  return head + (cals.length ? `<p class="sub" style="margin:0 0 4px">Offer for chapters from</p>
       ${cals.map((c,i)=>`<label class="check"><input type="checkbox" ${state.settings.gcalRead.includes(c.id)?"checked":""} onchange="gcalToggleRead(${i},this.checked)">${esc(c.name)}</label>`).join("")}
+      <p class="sub" style="margin:10px 0 4px">Show in Month and Day</p>
+      ${cals.map((c,i)=>`<label class="check"><input type="checkbox" ${dayCals().includes(c.id)?"checked":""} onchange="gcalToggleDay(${i},this.checked)">${esc(c.name)}</label>`).join("")}
       <p class="sub" style="margin:10px 0 4px">Add new moments to</p>
       <select onchange="state.settings.gcalWrite=this.value;save()">${cals.filter(c=>c.write).map(c=>`<option value="${esc(c.id)}" ${c.id===state.settings.gcalWrite?"selected":""}>${esc(c.name)}</option>`).join("")}</select>`
     : `<p class="sub" style="margin:0">Tap Check now to load your calendars.</p>`) + err +
@@ -1059,9 +1176,15 @@ function gcalToggleRead(i, on){
   const set = new Set(state.settings.gcalRead); on ? set.add(id) : set.delete(id);
   state.settings.gcalRead = [...set]; save();
 }
+function gcalToggleDay(i, on){
+  const id = gcal.cals[i] && gcal.cals[i].id; if (!id) return;
+  const set = new Set(dayCals()); on ? set.add(id) : set.delete(id);
+  state.settings.gcalDay = set.size ? [...set] : ["none"]; save();   // "none" keeps an empty choice from meaning "all"
+  if (on) toast("Tap Check now to load it.");
+}
 function gcalDisconnect(){
   try{ if (gcal.token && window.google && google.accounts) google.accounts.oauth2.revoke(gcal.token, ()=>{}); }catch(e){}
-  lsDel(LS_GCAL_ON); lsDel(LS_GCAL_CACHE); lsDel(LS_GCAL_TOK); lsDel(LS_GCAL_HINT);
+  lsDel(LS_GCAL_ON); lsDel(LS_GCAL_CACHE); lsDel(LS_GCAL_TOK); lsDel(LS_GCAL_HINT); lsDel(LS_GONE); gone = [];
   Object.assign(gcal, {token:null, exp:0, cals:[], events:[], fetchedAt:0, error:""});
   gcalBoxRefresh(); setTimeout(render, 0); toast("Google Calendar disconnected.");
 }
@@ -1248,11 +1371,235 @@ function renderInbox(){
   }).join("");
 }
 
+/* ============ To-dos and chores (v0.7.0) ============
+   Both live in the House Ledger Firebase project, shared with Home Dashboard and Chores, so there is one list everywhere.
+   todos/<id> {text, done, created, doneAt, date?}  date (YYYY-MM-DD) is the day it's planned for; Home Dashboard keeps it untouched.
+   history/<choreId> [YYYY-MM-DD, ...] · customTasks · cadence/<choreId> (days)
+   That database has open rules, so treat everything read from it as untrusted: escape it, and never put its ids in inline handlers. */
+const HL_CONFIG = {
+  apiKey: "AIzaSyAgrGcq4yAqp9jkUR9WPR3iFQqPR9787sY",
+  authDomain: "house-ledger-26622.firebaseapp.com",
+  databaseURL: "https://house-ledger-26622-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "house-ledger-26622",
+  appId: "1:409038286250:web:4e61b9b1d232820efa4fd3"
+};
+// Copied from Chores DEFAULT_TASKS (id, group, label, days between). Keep in step with that app.
+const CHORES = [
+  ["bed-viviens","Bed change","Vivien's room",14],["bed-emben","Bed change","Emily & Ben",14],["bed-reuben","Bed change","Reuben",14],["bed-spare","Bed change","Spare room",28],
+  ["hv-viviens","Hoover","Vivien's room",14],["hv-emben","Hoover","Emily & Ben",14],["hv-reuben","Hoover","Reuben",14],["hv-spare","Hoover","Spare room",28],
+  ["hv-office","Hoover","Office",14],["hv-topstairs","Hoover","Top stairs",14],["hv-botstairs","Hoover","Bottom stairs",14],["hv-hallway","Hoover","Hallway",14],
+  ["hv-lounge","Hoover","Lounge",7],["hv-kitchen","Hoover","Kitchen",7],["hv-playarea","Hoover","Play area",7],
+  ["du-viviens","Dust","Vivien's room",28],["du-emben","Dust","Emily & Ben",28],["du-reuben","Dust","Reuben",28],["du-spare","Dust","Spare room",28],
+  ["du-office","Dust","Office",28],["du-lounge","Dust","Lounge",14],["du-kitchen","Dust","Kitchen",14],["du-playarea","Dust","Play area",14],
+  ["gr-v-toes","Grooming","V. Toenails",28],["gr-v-fingers","Grooming","V. Fingernails",14],["gr-r-toes","Grooming","R. Toenails",28],["gr-r-fingers","Grooming","R. Fingernails",14],
+  ["ba-low-toilet","Bathrooms","Lower · Toilet",7],["ba-low-sink","Bathrooms","Lower · Sink",7],["ba-low-floor","Bathrooms","Lower · Floors",7],
+  ["ba-mid-toilet","Bathrooms","Middle · Toilet",7],["ba-mid-sink","Bathrooms","Middle · Sink",7],["ba-mid-floor","Bathrooms","Middle · Floors",7],["ba-mid-bath","Bathrooms","Middle · Bath",14],
+  ["ba-up-toilet","Bathrooms","Upper · Toilet",7],["ba-up-sink","Bathrooms","Upper · Sink",7],["ba-up-floor","Bathrooms","Upper · Floors",7],["ba-up-shower","Bathrooms","Upper · Shower",14]
+];
+const LS_LEDGER = "bp-ledger";
+const ledger = {D:null, db:null, startP:null, live:false, error:"", todos:{}, history:null, custom:{}, cadence:{}};
+try{ const c = JSON.parse(lsGet(LS_LEDGER)); if (c) Object.assign(ledger, {todos:c.todos||{}, history:c.history||null, custom:c.custom||{}, cadence:c.cadence||{}}); }catch(e){}
+function ledgerFail(err){
+  const msg = String((err && (err.code || err.message)) || err || "unknown error");
+  if (msg !== ledger.error) toast("To-do list problem: " + msg);
+  ledger.error = msg; setTimeout(renderDay, 0);
+}
+function ledgerStart(){
+  if (ledger.db || ledger.startP) return ledger.startP;
+  ledger.startP = (async ()=>{
+    try{
+      const [appM, dbM] = await Promise.all([import(FB_SDK+"firebase-app.js"), import(FB_SDK+"firebase-database.js")]);
+      ledger.db = dbM.getDatabase(appM.initializeApp(HL_CONFIG, "house-ledger")); ledger.D = dbM;
+    }catch(e){ ledger.startP = null; return; }   // offline at launch: the cached copy shows; retried on 'online'
+    const watch = (path, set) => ledger.D.onValue(ledger.D.ref(ledger.db, path), s => {
+      set(s.val() || {}); if (path === "todos"){ ledger.live = true; ledger.error = ""; }
+      lsSet(LS_LEDGER, JSON.stringify({todos:ledger.todos, history:ledger.history, custom:ledger.custom, cadence:ledger.cadence}));
+      setTimeout(()=>{ renderMonth(); renderDay(); }, 0);
+    }, ledgerFail);
+    watch("todos", v => ledger.todos = v); watch("history", v => ledger.history = v);
+    watch("customTasks", v => ledger.custom = v); watch("cadence", v => ledger.cadence = v);
+  })();
+  return ledger.startP;
+}
+window.addEventListener("online", ledgerStart);
+const isIso = v => /^\d{4}-\d{2}-\d{2}$/.test(v || "");
+const todoList = () => Object.entries(ledger.todos).filter(([,t])=>t && t.text).map(([id,t])=>({id, text:String(t.text), done:!!t.done, created:Number(t.created)||0, doneAt:Number(t.doneAt)||0, date:isIso(t.date)?t.date:""}));
+const newestFirst = (a,b) => b.created - a.created;
+// Nothing is written until the live list has been read, so a stale phone can't undo changes made elsewhere.
+function ledgerReady(){ if (ledger.live) return true; toast("Can't reach the to-do list. Check you're online."); ledgerStart(); return false; }
+function todoUpdate(id, ch){
+  if (!ledgerReady() || !ledger.todos[id]) return;
+  ledger.D.update(ledger.D.ref(ledger.db, "todos/" + id), ch).catch(ledgerFail);
+}
+function todoAdd(text, date){
+  if (!ledgerReady()) return false;
+  ledger.D.set(ledger.D.push(ledger.D.ref(ledger.db, "todos")), {text, done:false, created:Date.now(), ...(date ? {date} : {})}).catch(ledgerFail);
+  return true;
+}
+function todoDelete(id){ if (ledgerReady()) ledger.D.remove(ledger.D.ref(ledger.db, "todos/" + id)).catch(ledgerFail); }
+
+const addDays = (iso, n) => { const d = parseD(iso); d.setDate(d.getDate()+n); return isoD(d); };
+const daysApart = (a, b) => Math.round((parseD(b) - parseD(a)) / 864e5);
+function choreList(){
+  if (!ledger.history) return [];
+  const all = CHORES.map(([id,group,label,every])=>({id, group, label, every}));
+  Object.values(ledger.custom).forEach(t=>{ if (t && t.id && t.label && !all.some(x=>x.id===t.id)) all.push({id:String(t.id), group:String(t.group||"Chore"), label:String(t.label), every:Number(t.cadence)||14}); });
+  return all.map(t=>{
+    const dates = Object.values(ledger.history[t.id] || {}).filter(isIso).sort(), last = dates[dates.length-1] || "", every = Number(ledger.cadence[t.id]) || t.every;
+    return {...t, dates, last, due: last ? addDays(last, every) : ""};
+  });
+}
+function choreToggle(id){
+  if (!ledgerReady()) return;
+  const day = isoD(today0());
+  ledger.D.runTransaction(ledger.D.ref(ledger.db, "history/" + id), cur => {
+    const a = Object.values(cur || {}); return a.includes(day) ? a.filter(d=>d!==day) : [...a, day].sort();
+  }).catch(ledgerFail);
+}
+
+/* ============ Month and Day ============
+   Big picture (year) leaves out hidden moments; Month shows them with one-off calendar events and planned to-dos;
+   Day adds repeating events, chores and the to-dos with no day yet. */
+let curDay = isoD(today0()), curMonth = curDay.slice(0,7), shownOn = curDay;
+function stepMonth(n){ const t = today0(), [y,m] = curMonth.split("-").map(Number); curMonth = monthKey(n ? new Date(y, m-1+n, 1) : t); renderMonth(); }
+function stepDay(n){ curDay = n ? addDays(curDay, n) : isoD(today0()); renderDay(); }
+function openDay(iso){ curDay = iso; renderDay(); go("day"); }
+const calById = () => { const o = {}; gcal.events.forEach(e=>{ o[e.id] = e; }); return o; };
+// Everything dated: moments first, then calendar events that aren't already a moment.
+function datedItems(repeats){
+  const out = [], linked = new Set(), seen = new Set(), byId = gcalOn() ? calById() : {};
+  state.chapters.forEach(c=>c.moments.forEach(m=>{
+    if (m.gcal) linked.add(m.gcal);
+    seen.add(m.title.toLowerCase() + "|" + m.date);
+    out.push({title:m.title, date:m.date, end:(byId[m.gcal]||{}).endDate || m.date, time:m.time, where:c.title, colour:COLOURS[c.colour][1], cid:c.id, hidden:m.hidden, note:m.note});
+  }));
+  if (gcalOn()){
+    const show = new Set(dayCals());
+    gcal.events.forEach(e=>{
+      if (!show.has(e.cal) || linked.has(e.id) || (e.recurring && !repeats)) return;
+      const k = e.title.toLowerCase() + "|" + e.date; if (seen.has(k)) return; seen.add(k);
+      out.push({title:e.title, date:e.date, end:e.endDate || e.date, time:e.time, where:e.calName, colour:e.colour || "var(--muted)", chore:/chore/i.test(e.calName)});
+    });
+  }
+  return out.sort((a,b)=>a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+}
+const itemRow = (x, lead) => `<div class="peek-row ${x.hidden?"hid":""}" ${x.cid?`onclick="openChapter('${esc(x.cid)}')"`:`style="cursor:default"`}>
+    <span class="tm">${esc(lead)}</span><span class="dot" style="background:${esc(x.colour)}"></span>
+    <div style="flex:1;min-width:0"><div class="ps">${esc(x.title)}</div><div class="sub">${esc(x.where)}${x.end > x.date ? " · until " + esc(momentDay({date:x.end})) : ""}</div></div></div>`;
+const TICK = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>`;
+
+function renderMonth(){
+  const [y,m] = curMonth.split("-").map(Number), first = new Date(y, m-1, 1), last = isoD(new Date(y, m, 0)), start = curMonth + "-01", now = isoD(today0());
+  document.getElementById("moTitle").textContent = first.toLocaleDateString("en-GB",{month:"long"});
+  document.getElementById("moSub").textContent = String(y);
+  const items = datedItems(false).filter(x=>x.date <= last && x.end >= start), jobs = todoList().filter(t=>!t.done && t.date >= start && t.date <= last);
+  const g = new Date(first); g.setDate(1 - (first.getDay()+6)%7);
+  let html = ["M","T","W","T","F","S","S"].map(d=>`<div class="wd">${d}</div>`).join("");
+  for (let i = 0; i < 42; i++){
+    const iso = isoD(g), out = iso < start || iso > last;
+    if (i && i % 7 === 0 && iso > last) break;
+    const dots = out ? [] : items.filter(x=>x.date <= iso && x.end >= iso).map(x=>x.colour);
+    if (!out && jobs.some(t=>t.date === iso)) dots.unshift("var(--accent)");
+    html += `<button class="d ${out?"out":""} ${iso===now?"today":iso<now?"past":""}" onclick="openDay('${iso}')" aria-label="${esc(momentDay({date:iso}))}${dots.length?", "+dots.length+" on":""}">${g.getDate()}<span class="ds">${dots.slice(0,4).map(c=>`<i style="background:${esc(c)}"></i>`).join("")}</span></button>`;
+    g.setDate(g.getDate()+1);
+  }
+  document.getElementById("moGrid").innerHTML = html;
+  const chs = state.chapters.filter(c=>monthKey(chStart(c)) <= curMonth && curMonth <= monthKey(chEnd(c)));
+  const rows = [...items.map(x=>({d:x.date < start ? start : x.date, h:itemRow(x, dayNo(x.date))})),
+    ...jobs.map(t=>({d:t.date, h:`<div class="peek-row" onclick="openDay('${t.date}')"><span class="tm">${esc(dayNo(t.date))}</span><span class="dot" style="background:var(--accent)"></span><div style="flex:1;min-width:0"><div class="ps">${esc(t.text)}</div><div class="sub">To do</div></div></div>`}))]
+    .sort((a,b)=>a.d.localeCompare(b.d));
+  const loose = todoList().filter(t=>!t.done && !t.date).length;
+  document.getElementById("moBody").innerHTML =
+    (chs.length ? `<div class="sec-h"><h2>Chapters</h2></div><div class="peek">${chs.map(c=>`<div class="peek-row" onclick="openChapter('${esc(c.id)}')"><span class="dot" style="background:${COLOURS[c.colour][1]}"></span><div style="flex:1" class="ps">${esc(c.title)}</div><span class="sub">${esc(whenLabel(c))}</span></div>`).join("")}</div>` : "")
+    + `<div class="sec-h"><h2>What's on</h2>${gcalOn()?`<button class="link" onclick="gcalCheck()">${gcal.busy?"Checking…":"Check calendar"}</button>`:""}</div>
+      <div class="peek">${rows.length ? rows.map(r=>r.h).join("") : `<div class="empty">Nothing dated this month.</div>`}</div>`
+    + (loose ? `<div class="btn-row"><button class="btn line" onclick="openDay('${now}')">${loose} to-do${loose>1?"s":""} without a day yet</button></div>` : "");
+}
+const dayNo = iso => parseD(iso).toLocaleDateString("en-GB",{weekday:"short",day:"numeric"});
+
+function todoRow(t, now){
+  const chip = t.done ? "" : !t.date ? `<button class="chip-btn" data-act="plan">+ ${curDay===now ? "Today" : esc(dayNo(curDay))}</button>` : "";
+  return `<div class="peek-row ${t.done?"done":""}" data-todo="${esc(t.id)}">
+    <button class="cb ${t.done?"on":""}" data-act="tick" aria-label="${t.done?"Mark not done":"Mark done"}">${TICK}</button>
+    <div style="flex:1;min-width:0"><div class="ps">${esc(t.text)}</div>${!t.done && t.date && t.date < now ? `<div class="sub late">From ${esc(momentDay(t))}</div>` : ""}</div>${chip}</div>`;
+}
+function choreRow(c, now){
+  const done = c.dates.includes(curDay), late = c.due && c.due < curDay ? daysApart(c.due, curDay) : 0;
+  return `<div class="peek-row ${done?"done":""}" style="cursor:default" data-chore="${esc(c.id)}">
+    ${curDay === now ? `<button class="cb ${done?"on":""}" data-act="chore" aria-label="${done?"Mark not done":"Mark done"}">${TICK}</button>` : `<span class="dot" style="background:${done?"var(--ok)":"var(--busy)"}"></span>`}
+    <div style="flex:1;min-width:0"><div class="ps">${esc(c.group)}: ${esc(c.label)}</div></div>
+    ${done ? "" : `<span class="sub ${late?"late":""}">${!c.last ? "never done" : late ? late + "d over" : "due"}</span>`}</div>`;
+}
+function renderDay(){
+  const now = isoD(today0()), d = parseD(curDay), n = daysApart(now, curDay);
+  document.getElementById("dyTitle").textContent = d.toLocaleDateString("en-GB",{day:"numeric",month:"long"});
+  document.getElementById("dySub").textContent = d.toLocaleDateString("en-GB",{weekday:"long"}) + (n === 0 ? " · today" : n === 1 ? " · tomorrow" : n === -1 ? " · yesterday" : "");
+  const mon = addDays(curDay, -((d.getDay()+6)%7));
+  document.getElementById("dyWeek").innerHTML = [0,1,2,3,4,5,6].map(i=>{ const x = addDays(mon, i), o = parseD(x);
+    return `<button class="${x===curDay?"on":""} ${x===now?"today":""}" onclick="openDay('${x}')">${o.toLocaleDateString("en-GB",{weekday:"short"})}<b>${o.getDate()}</b></button>`; }).join("");
+  const on = datedItems(true).filter(x=>x.date <= curDay && x.end >= curDay), plan = on.filter(x=>!x.chore).sort((a,b)=>a.time.localeCompare(b.time)), calChores = on.filter(x=>x.chore);
+  document.getElementById("dyPlan").innerHTML = `<div class="sec-h"><h2>On the day</h2>${gcalOn()?`<button class="link" onclick="gcalCheck()">${gcal.busy?"Checking…":"Check calendar"}</button>`:`<button class="link" onclick="openMenu()">Connect calendar</button>`}</div>
+    <div class="peek">${plan.length ? plan.map(x=>itemRow(x, x.time ? timeLabel(x.time) : "All day")).join("") : `<div class="empty">Nothing booked in.</div>`}</div>`;
+
+  const all = todoList(), open = all.filter(t=>!t.done).sort(newestFirst);
+  const mine = open.filter(t=>t.date === curDay || (curDay === now && t.date && t.date < now)), loose = open.filter(t=>!t.date);
+  const done = all.filter(t=>t.done && t.doneAt && isoD(new Date(t.doneAt)) === curDay);
+  document.getElementById("dyCount").textContent = mine.length ? mine.length + " planned" : "";
+  document.getElementById("todoIn").placeholder = curDay === now ? "Add something for today" : "Add something for " + dayNo(curDay);
+  document.getElementById("dyTodos").innerHTML = (ledger.error ? `<p class="err-txt">Couldn't sync the to-do list: ${esc(ledger.error)}</p>` : "")
+    + `<div class="peek">${mine.concat(done).map(t=>todoRow(t, now)).join("") || `<div class="empty">Nothing planned for this day${loose.length && n >= 0 ? ". Pick from the list below." : "."}</div>`}</div>`
+    + (loose.length && n >= 0 ? `<div class="sec-h"><h2>No day yet</h2><span class="sub">${loose.length}</span></div><div class="peek">${loose.map(t=>todoRow(t, now)).join("")}</div>` : "");
+
+  const ch = choreList(), doneCh = ch.filter(c=>c.dates.includes(curDay));
+  const dueCh = n < 0 ? [] : ch.filter(c=>c.due && !doneCh.includes(c) && (n === 0 ? c.due <= curDay && daysApart(c.due, curDay) <= 3 : c.due === curDay));
+  const over = n === 0 ? ch.filter(c=>!doneCh.includes(c) && (!c.last || (c.due < curDay && !dueCh.includes(c)))).sort((a,b)=>(a.due||"9").localeCompare(b.due||"9")) : [];
+  const wasOpen = !!document.querySelector("#dyChores details[open]");
+  const body = calChores.map(x=>itemRow(x, x.time ? timeLabel(x.time) : "All day")).join("") + dueCh.concat(doneCh).map(c=>choreRow(c, now)).join("");
+  document.getElementById("dyChores").innerHTML = `<div class="sec-h"><h2>Chores</h2><a class="link" style="text-decoration:none" href="../Chores/">Open Chores →</a></div>
+    <div class="peek">${body || `<div class="empty">${n < 0 ? "No chores logged." : ledger.history ? "No chores due." : "Waiting for the Chores list…"}</div>`}
+    ${over.length ? `<details ${wasOpen?"open":""}><summary>${over.length} overdue</summary>${over.map(c=>choreRow(c, now)).join("")}</details>` : ""}</div>`;
+}
+document.getElementById("s-day").addEventListener("click", ev=>{
+  const row = ev.target.closest("[data-todo],[data-chore]"); if (!row) return;
+  const b = ev.target.closest("[data-act]"), act = b ? b.dataset.act : "", id = row.dataset.todo;
+  if (act === "chore") return choreToggle(row.dataset.chore);
+  if (!id) return;
+  const t = todoList().find(x=>x.id===id); if (!t) return;
+  if (act === "tick") todoUpdate(id, {done:!t.done, doneAt: t.done ? null : Date.now()});
+  else if (act === "plan") todoUpdate(id, {date:curDay});
+  else editTodo(t);
+});
+document.getElementById("todoForm").addEventListener("submit", ev=>{
+  ev.preventDefault();
+  const i = document.getElementById("todoIn"), v = i.value.trim(); if (v && todoAdd(v, curDay)) i.value = "";
+});
+let editingTodo = "";
+function editTodo(t){
+  editingTodo = t.id;
+  openSheet(`<h2 style="margin-bottom:14px">To do</h2>
+    <div class="f"><label>What</label><input type="text" id="tT" maxlength="200" value="${esc(t.text)}"></div>
+    <div class="f"><label>Day (leave empty for no day yet)</label><input type="date" id="tD" value="${t.date}"></div>
+    ${t.date ? `<button class="btn line" onclick="document.getElementById('tD').value=''">Take off this day</button>` : ""}
+    <div class="acts"><button class="btn danger" onclick="todoDelete(editingTodo);closeSheet()">Delete</button>
+      <div><button class="btn ghost" onclick="closeSheet()">Cancel</button><button class="btn" onclick="saveTodo()">Save</button></div></div>`);
+}
+function saveTodo(){
+  const v = document.getElementById("tT").value.trim(), d = document.getElementById("tD").value; if (!v) return;
+  todoUpdate(editingTodo, {text:v, date:isIso(d) ? d : null}); closeSheet();
+}
+// Left open overnight: move on to the new day when it's next looked at.
+document.addEventListener("visibilitychange", ()=>{
+  const now = isoD(today0()); if (document.hidden || now === shownOn) return;
+  if (curDay === shownOn) curDay = now; if (curMonth === shownOn.slice(0,7)) curMonth = now.slice(0,7);
+  shownOn = now; setTimeout(render, 0);
+});
+
 /* ============ Boot (after everything above is defined) ============ */
 render();
 { const t = lsGet(LS_TAB); if (t && document.getElementById("s-"+t)) go(t); }
 syncStatus();
 syncStart();
+ledgerStart();
 if (gcalOn()){
   loadGis().catch(()=>{});                        // ready for the next tap
   if (gcal.token && Date.now() - gcal.fetchedAt > 30*60000) gcalCheck();   // still signed in this session: refresh quietly

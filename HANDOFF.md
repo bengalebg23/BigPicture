@@ -1,7 +1,7 @@
 # Big Picture — HANDOFF
 
 A place to step back from the day-to-day: the year in chapters, three or four priorities with one small step each, and a look back at what's moved.
-Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.6.1**
+Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.7.0**
 
 ## Architecture
 - Single-file PWA at the repo root: `index.html` + `sw.js` + `manifest.json` (no `id`) + `icon-192.png` / `icon-512.png`. No build step.
@@ -17,6 +17,20 @@ Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.6.1**
 - **Focus**: one card per priority showing only the top step of its queue. Ticking moves it to `done` and shows the next queued step, or an input for one.
 - **Look back**: steps done in the last 30 days / 2 months, chapters lived, past chapter cards, done list grouped by month.
 - **⋯ menu**: cloud sync (sign in/out, status, retry), import a plan (JSON file), export backup.
+
+## Three levels (v0.7.0)
+- The Plan tab (was Year) has a Big picture / Month / Day switch; `planTab` remembers the last one used. `bp-tab` can now also be `month` or `day`.
+- **Big picture**: the Year screen, unchanged. Hidden moments stay out.
+- **Month**: calendar grid with dots (tap a day to open it), chapters running that month, then dated things: moments (hidden ones faded), one-off calendar events, to-dos with a day. Repeating events left out.
+- **Day**: week strip; On the day (moments + all calendar events, repeating included); To do (that day's, plus unfinished earlier ones when looking at today); No day yet (undated to-dos, chip plans them for the day shown); Chores (events from a calendar named "Chores", chores due from the Chores app, overdue folded away). Chores can be ticked on today only.
+- `datedItems(repeats)` merges moments and calendar events, skipping events already linked to a moment.
+
+## To-dos and chores (v0.7.0)
+- Read live from the House Ledger project (`house-ledger-26622`, second Firebase app named `house-ledger`, no sign-in): `todos`, `history`, `customTasks`, `cadence`. Same list as Home Dashboard, not a copy. Cached in `bp-ledger`.
+- Big Picture adds an optional `date` (YYYY-MM-DD) to a to-do. Home Dashboard ignores it but keeps it when ticking.
+- No writes until the live list has been read. Chore ticks are a transaction on `history/<id>`.
+- `CHORES` is copied from Chores' DEFAULT_TASKS: change both together.
+- That database has open rules: escape everything from it and keep its ids out of inline handlers (use `data-` attributes and the delegated listener).
 
 ## Data
 `{chapters:[{id, title, month:"YYYY-MM", day|null, note, colour, maybe, moments:[{id, title, date:"YYYY-MM-DD", time:"HH:MM"|"", note, gcal, gcalCal, hidden}]}], priorities:[{id, title, why, colour, queue:[text]}], done:[{id, pid, ptitle, colour, text, date}], updated}`
@@ -49,6 +63,9 @@ Colours: teal, lake, terracotta, forest, plum, gold, rose, slate.
 - Filed moments keep `gcal` (event id) + `gcalCal` (calendar id). On each check, linked moments follow calendar changes to title/date/time. Editing a linked moment's title/date/time in the app PATCHes the event.
 - New moments: "Add to Google Calendar" ticked by default → POST to the chosen calendar (all-day, or 1 hour if a time is set, Europe/London).
 - Cached events/calendars in `bp-gcal-cache` so the list shows without signing in again; quiet re-check on open if this session's token is still valid.
+
+- v0.7.0: each check now loads the start of this month to 370 days ahead, with paging, from the chapter calendars (`settings.gcalRead`) plus the Month/Day calendars (`settings.gcalDay`; empty = every calendar Ben can write to). "From your calendar" still uses only `gcalRead` and the next 120 days.
+- **Gone from your calendar** (v0.7.0, Year screen): upcoming linked moments whose event was deleted, each looked up individually (cancelled/404/410). Remove, Remove all, or Keep (unlinks it). Nothing is removed automatically. Ids in `bp-gcal-gone`.
 
 ## Claude link (v0.6.0)
 - So Ben can talk his plan through with Claude (e.g. on the drive home) and Claude can suggest changes.
