@@ -1,7 +1,7 @@
 # Big Picture — HANDOFF
 
 A place to step back from the day-to-day: the year in chapters, three or four priorities with one small step each, and a look back at what's moved.
-Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.8.0**
+Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.8.1**
 
 ## Architecture
 - Single-file PWA at the repo root: `index.html` + `sw.js` + `manifest.json` (no `id`) + `icon-192.png` / `icon-512.png`. No build step.
@@ -28,6 +28,7 @@ Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.8.0**
 ## To-dos and chores (v0.7.0)
 - Read live from the House Ledger project (`house-ledger-26622`, second Firebase app named `house-ledger`, no sign-in): `todos`, `history`, `customTasks`, `cadence`. Same list as Home Dashboard, not a copy. Cached in `bp-ledger`.
 - Big Picture adds an optional `date` (YYYY-MM-DD) to a to-do. Home Dashboard ignores it but keeps it when ticking.
+- **→ Today** (v0.8.1): open to-dos dated any day but today (carried over, or seen on another day) have a one-tap chip that sets `date` to today.
 - No writes until the live list has been read. Chore ticks are a transaction on `history/<id>`.
 - `state.chorePlan` (v0.8.0) = `{choreId: {date, after}}`, kept in Big Picture's own synced plan, not in House Ledger. `after` is the last-done date when it was planned: once the chore has a later date in `history`, wherever it was ticked, the plan is used up.
 - `CHORES` is copied from Chores' DEFAULT_TASKS: change both together.

@@ -320,7 +320,7 @@ nav button.active{color:var(--accent)}
 
 <script>
 /* ============ Version ============ */
-const VERSION = '0.8.0';
+const VERSION = '0.8.1';
 
 /* ============ Firebase (Realtime Database, europe-west1) ============
    Sync stays off until apiKey and appId are filled in.
@@ -1530,7 +1530,8 @@ function renderMonth(){
 const dayNo = iso => parseD(iso).toLocaleDateString("en-GB",{weekday:"short",day:"numeric"});
 
 function todoRow(t, now){
-  const chip = t.done ? "" : !t.date ? `<button class="chip-btn" data-act="plan">+ ${curDay===now ? "Today" : esc(dayNo(curDay))}</button>` : "";
+  const chip = t.done ? "" : !t.date ? `<button class="chip-btn" data-act="plan">+ ${curDay===now ? "Today" : esc(dayNo(curDay))}</button>`
+    : t.date !== now ? `<button class="chip-btn" data-act="today" aria-label="Move to today">→ Today</button>` : "";
   return `<div class="peek-row ${t.done?"done":""}" data-todo="${esc(t.id)}">
     <button class="cb ${t.done?"on":""}" data-act="tick" aria-label="${t.done?"Mark not done":"Mark done"}">${TICK}</button>
     <div style="flex:1;min-width:0"><div class="ps">${esc(t.text)}</div>${!t.done && t.date && t.date < now ? `<div class="sub late">From ${esc(momentDay(t))}</div>` : ""}</div>${chip}</div>`;
@@ -1589,6 +1590,7 @@ document.getElementById("s-day").addEventListener("click", ev=>{
   const t = todoList().find(x=>x.id===id); if (!t) return;
   if (act === "tick") todoUpdate(id, {done:!t.done, doneAt: t.done ? null : Date.now()});
   else if (act === "plan") todoUpdate(id, {date:curDay});
+  else if (act === "today"){ todoUpdate(id, {date:isoD(today0())}); if (ledger.live) toast("Moved to today"); }
   else editTodo(t);
 });
 document.getElementById("todoForm").addEventListener("submit", ev=>{
