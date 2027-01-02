@@ -29,6 +29,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,sys
 button{font:inherit;color:inherit}
 .app{max-width:760px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 0 calc(var(--nav-h) + 24px + env(safe-area-inset-bottom))}
 .pad{padding:0 16px}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}
 h1{font-family:Fraunces,serif;font-weight:700;font-size:32px;line-height:1.1;margin:0;letter-spacing:-.015em}
 h2{font-family:Fraunces,serif;font-weight:600;font-size:21px;margin:0}
@@ -207,7 +208,6 @@ nav button.active{color:var(--accent)}
 .menu-sec:first-of-type{border-top:none;padding-top:4px}
 .sync-line{display:flex;gap:8px;align-items:center;margin:4px 0}
 .err-txt{color:var(--err);font-size:13px;margin:4px 0}
-.ver-tag{margin-left:8px;font-size:11px;opacity:.6;font-variant-numeric:tabular-nums}
 .ver{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
 .toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.2);opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
@@ -215,13 +215,14 @@ nav button.active{color:var(--accent)}
 </head>
 <body>
 <div class="app">
+  <div class="pad topbar"><span class="sub"><b>Big Picture</b> <span id="topVer"></span></span>
+    <button class="menu-btn" onclick="openMenu()" aria-label="Menu">⋯<span class="sync-dot off" id="sync-dot" hidden></span></button></div>
 
   <!-- ===== YEAR ===== -->
   <section class="screen active" id="s-year">
     <div class="pad">
       <header>
         <div><div class="sub" id="today"></div><h1>The year ahead</h1></div>
-        <button class="menu-btn" onclick="openMenu()" aria-label="Menu">⋯<span class="sync-dot off" id="sync-dot" hidden></span></button>
       </header>
       <div class="seg" role="tablist" aria-label="Level of detail"><button role="tab" aria-selected="true" class="on" onclick="go('year')">Big picture</button><button role="tab" aria-selected="false" onclick="go('month')">Month</button><button role="tab" aria-selected="false" onclick="go('day')">Day</button></div>
       <div class="ribbon" id="ribbon"></div>
@@ -320,7 +321,7 @@ nav button.active{color:var(--accent)}
 
 <script>
 /* ============ Version ============ */
-const VERSION = '0.8.1';
+const VERSION = '0.8.2';
 
 /* ============ Firebase (Realtime Database, europe-west1) ============
    Sync stays off until apiKey and appId are filled in.
@@ -600,7 +601,8 @@ const byDate = (a,b) => {
 
 /* ============ Render ============ */
 function render(){
-  document.getElementById("today").innerHTML = esc(new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})) + `<span class="ver-tag">v${VERSION}</span>`;
+  document.getElementById("today").innerHTML = esc(new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"}));
+  document.getElementById("topVer").textContent = "v" + VERSION;
   renderWelcome(); renderRibbon(); renderNext(); renderCal(); renderInbox(); renderStrip(); renderPeek(); renderFocus(); renderBack(); renderGone(); renderMonth(); renderDay();
 }
 function renderWelcome(){

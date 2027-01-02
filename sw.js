@@ -1,5 +1,5 @@
 // Big Picture service worker
-const CACHE = 'bigpicture-v0.8.1';
+const CACHE = 'bigpicture-v0.8.2';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

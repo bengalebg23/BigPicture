@@ -1,7 +1,7 @@
 # Big Picture — HANDOFF
 
 A place to step back from the day-to-day: the year in chapters, three or four priorities with one small step each, and a look back at what's moved.
-Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.8.1**
+Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.8.2**
 
 ## Architecture
 - Single-file PWA at the repo root: `index.html` + `sw.js` + `manifest.json` (no `id`) + `icon-192.png` / `icon-512.png`. No build step.
@@ -10,7 +10,7 @@ Live at https://bengalebg23.github.io/BigPicture/ · current version **v0.8.1**
 - localStorage keys are prefixed `bp-`: `bp-state` (whole plan), `bp-photo-<chapterId>`, `bp-tab`, `bp-dirty` (local changes not yet in the cloud), `bp-backup-day`.
 
 ## Screens
-- Version shows faintly next to the date at the top of the Year screen (and in the ⋯ menu).
+- **Top bar** (v0.8.2): app name, version and the ⋯ menu sit above every screen, so the menu (sync, calendar, Claude link) is reachable from Month, Day, Focus and Look back too.
 - **Year**: 12-month ribbon (a bar for each chapter in every month it spans), "Next two weeks" (moments across all chapters), swipeable chapter cards (countdown to the next moment, the next couple after it, optional photo), and a peek at each priority's next step.
 - **Chapter view** (tap a card): its moments with countdowns, add/edit/delete moments, edit chapter; past moments folded away.
 - **Hidden moments (v0.5.0)**: each moment row has Hide/Unhide, and the edit sheet has a "Hide" tick. Hidden moments are the finer detail: left out of the Year screen (Next two weeks, card countdowns and "next" lines, moment counts, chapter span on the ribbon) but kept in the chapter and still linked to the calendar, so they don't reappear in "From your calendar". Chapter view shows "N hidden · Show hidden" to reveal them faded; the toggle is per chapter, this session only.
